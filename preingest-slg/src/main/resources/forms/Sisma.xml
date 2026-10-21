@@ -145,7 +145,8 @@
         <ComboBox Type="STRING" Description="Stato" Name="nm_stato" />
         <ComboBox Type="INTEGER" Description="Anno" Name="anno" />
         <Input Type="STRING" Description="Identificativo" Name="cd_identificativo" />
-        <Input Type="DATE" Description="Data creazione" Name="dt_creazione"/>
+        <Input Type="DATE" Description="Data creazione inizio" Name="dt_creazione_inizio"/>
+        <Input Type="DATE" Description="Data creazione fine" Name="dt_creazione_fine"/>
         <Input Type="STRING" Description="Oggetto" Name="cd_oggetto" />
         <ComboBox Type="STRING" Description="Registro Agenzia" Name="cd_registro_agenzia" />
         <ComboBox Type="INTEGER" Description="Anno Agenzia" Name="anno_agenzia" />

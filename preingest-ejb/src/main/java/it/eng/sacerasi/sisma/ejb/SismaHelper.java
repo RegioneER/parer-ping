@@ -174,8 +174,12 @@ public class SismaHelper extends GenericHelper {
             queryStr += " AND LOWER(s.cdKey) LIKE LOWER(:cdKey)";
         }
 
-        if (rDTO.isDtCreazione()) {
-            queryStr += " AND s.data = :dtCreazione";
+        if (rDTO.isDtCreazioneInizio()) {
+            queryStr += " AND s.data >= :dtCreazioneStart";
+        }
+
+        if (rDTO.isDtCreazioneFine()) {
+            queryStr += " AND s.data < :dtCreazioneEnd";
         }
 
         if (rDTO.isCdOggetto()) {
@@ -234,8 +238,16 @@ public class SismaHelper extends GenericHelper {
             query.setParameter("cdKey", "%" + rDTO.getCdIdentificativo() + "%");
         }
 
-        if (rDTO.isDtCreazione()) {
-            query.setParameter("dtCreazione", rDTO.getDtCreazione());
+        if (rDTO.isDtCreazioneInizio()) {
+            query.setParameter("dtCreazioneStart", rDTO.getDtCreazioneInizio());
+        }
+
+        if (rDTO.isDtCreazioneFine()) {
+            // aggiungo un giorno alla data di fine per includere anche la data di fine nella
+            // ricerca
+            Date dtCreazioneFine = new Date(
+                    rDTO.getDtCreazioneFine().getTime() + 24 * 60 * 60 * 1000);
+            query.setParameter("dtCreazioneEnd", dtCreazioneFine);
         }
 
         if (rDTO.isCdOggetto()) {

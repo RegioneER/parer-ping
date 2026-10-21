@@ -1155,7 +1155,7 @@ public class SismaAction extends SismaAbstractAction {
                 sismaEjb.cancellaSisma(idSisma);
                 getForm().getSismaList().getTable().remove(riga);
                 getMessageBox().addInfo("Progetto cancellato con successo");
-            } catch (BackendException | ObjectStorageException exe) {
+            } catch (BackendException exe) {
                 log.error(exe.getMessage());
             }
         } else {
@@ -1178,7 +1178,8 @@ public class SismaAction extends SismaAbstractAction {
                 result.put("messaggio", mex);
             }
         } catch (JSONException | BackendException | ObjectStorageException ex) {
-            //
+            log.warn("Errore nella cancellazione del file da S3: {}",
+                    getRequest().getParameter("nmFileOrig"), ex);
         }
         redirectToAjax(result);
     }

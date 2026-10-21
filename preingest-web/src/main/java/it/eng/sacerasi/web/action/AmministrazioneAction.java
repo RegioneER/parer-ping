@@ -337,12 +337,12 @@ public class AmministrazioneAction extends AmministrazioneAbstractAction {
         try {
             String lista = getTableName();
             String action = getNavigationEvent();
-            /* Eseguo il caricamenento dei dati solo se non sono in INSERT */
+            /* Eseguo il caricamento dei dati solo se non sono in INSERT */
             if (lista != null && (action != null && !action.equals(NE_DETTAGLIO_INSERT))) {
                 /* Se ho cliccato su Lista Ambiente Versatore */
                 if (lista.equals(getForm().getAmbienteVersList().getName())
                         && (getForm().getAmbienteVersList().getTable() != null)
-                        && (getForm().getAmbienteVersList().getTable().size() > 0)) {
+                        && (!getForm().getAmbienteVersList().getTable().isEmpty())) {
                     initAmbienteCombo();
                     BigDecimal idAmbienteVers = ((PigAmbienteVersRowBean) getForm()
                             .getAmbienteVersList().getTable().getCurrentRow()).getIdAmbienteVers();
@@ -351,7 +351,7 @@ public class AmministrazioneAction extends AmministrazioneAbstractAction {
                 } /* Se ho cliccato su Lista Versatore */ else if (lista
                         .equals(getForm().getVersList().getName())
                         && (getForm().getVersList().getTable() != null)
-                        && (getForm().getVersList().getTable().size() > 0)) {
+                        && (!getForm().getVersList().getTable().isEmpty())) {
 
                     populateComboVers();
                     BigDecimal idVers = ((BaseRowInterface) getForm().getVersList().getTable()
@@ -361,29 +361,26 @@ public class AmministrazioneAction extends AmministrazioneAbstractAction {
                 } /* Se ho cliccato su Lista Tipo Object */ else if (lista
                         .equals(getForm().getTipoObjectList().getName())
                         && (getForm().getTipoObjectList().getTable() != null)
-                        && (getForm().getTipoObjectList().getTable().size() > 0)) {
+                        && (!getForm().getTipoObjectList().getTable().isEmpty())) {
 
                     BigDecimal idTipoObj = ((PigTipoObjectRowBean) getForm().getTipoObjectList()
                             .getTable().getCurrentRow()).getIdTipoObject();
 
                     loadTipoOggetto(idTipoObj);
 
-                    // MEV25814
-                    if (action.equals(NE_DETTAGLIO_UPDATE)) {
-                        // se diverso da NO_ZIP
-                        if (!getForm().getTipoObject().getTi_vers_file().parse().equals(
-                                it.eng.sacerasi.common.Constants.TipoVersamento.NO_ZIP.name())) {
+                    // MEV 25814 e MAC 38817
+                    getForm().getTipoObject().getFl_crea_tipofile().setHidden(true);
+                    getForm().getTipoObject().getFl_crea_tipofile().setViewMode();
+                    getForm().getTipoObject().getFl_crea_tipofile().setValue("0");
+                    // se diverso da NO_ZIP
+                    if (!getForm().getTipoObject().getTi_vers_file().parse().equals(
+                            it.eng.sacerasi.common.Constants.TipoVersamento.NO_ZIP.name())) {
+                        if (action.equals(NE_DETTAGLIO_UPDATE) && !amministrazioneHelper
+                                .existsPigTipoFileObjectByTipoObject(idTipoObj)) {
                             getForm().getTipoObject().getFl_crea_tipofile().setHidden(false);
                             getForm().getTipoObject().getFl_crea_tipofile().setEditMode();
-                            getForm().getTipoObject().getFl_crea_tipofile().setValue("0");
-                        } else {
-                            getForm().getTipoObject().getFl_crea_tipofile().setHidden(true);
-                            getForm().getTipoObject().getFl_crea_tipofile().setViewMode();
-                            getForm().getTipoObject().getFl_crea_tipofile().setValue("0");
+                            getForm().getTipoObject().getFl_crea_tipofile().setValue("1");
                         }
-                    } else {
-                        getForm().getTipoObject().getFl_crea_tipofile().setHidden(true);
-                        getForm().getTipoObject().getFl_crea_tipofile().setViewMode();
                     }
 
                 } /* Se ho cliccato su Lista Tipo File Object */ else if (lista
@@ -404,7 +401,7 @@ public class AmministrazioneAction extends AmministrazioneAbstractAction {
                         getForm().getTipoFileObject().getFl_vers_sacer_asinc().setValue("NO");
                     }
 
-                    if (getForm().getTipoFileObjectList().getTable().size() > 0) {
+                    if (!getForm().getTipoFileObjectList().getTable().isEmpty()) {
 
                         BigDecimal idTipoFileObj = ((PigTipoFileObjectRowBean) getForm()
                                 .getTipoFileObjectList().getTable().getCurrentRow())
@@ -439,7 +436,7 @@ public class AmministrazioneAction extends AmministrazioneAbstractAction {
                 } /* Se ho cliccato su Lista Sop Class */ else if (lista
                         .equals(getForm().getSopClassList().getName())
                         && (getForm().getSopClassList().getTable() != null)
-                        && (getForm().getSopClassList().getTable().size() > 0)) {
+                        && (!getForm().getSopClassList().getTable().isEmpty())) {
 
                     getForm().getSopClass().setViewMode();
 
@@ -455,7 +452,7 @@ public class AmministrazioneAction extends AmministrazioneAbstractAction {
                 } /* Se ho cliccato su Lista Xsd Dati Spec */ else if (lista
                         .equals(getForm().getXsdDatiSpecList().getName())
                         && (getForm().getXsdDatiSpecList().getTable() != null)
-                        && (getForm().getXsdDatiSpecList().getTable().size() > 0)) {
+                        && (!getForm().getXsdDatiSpecList().getTable().isEmpty())) {
 
                     getForm().getXsdDatiSpec().setViewMode();
                     getForm().getXsdDatiSpec().getScaricaXsdButton().setEditMode();
@@ -500,7 +497,7 @@ public class AmministrazioneAction extends AmministrazioneAbstractAction {
                 } /* Se ho cliccato su Lista Attributi Dati Specifici */ else if (lista
                         .equals(getForm().getAttribDatiSpecList().getName())
                         && (getForm().getAttribDatiSpecList().getTable() != null)
-                        && (getForm().getAttribDatiSpecList().getTable().size() > 0)) {
+                        && (!getForm().getAttribDatiSpecList().getTable().isEmpty())) {
 
                     getForm().getAttribDatiSpec().setViewMode();
 
@@ -516,14 +513,14 @@ public class AmministrazioneAction extends AmministrazioneAbstractAction {
                 } /* Se ho cliccato su Lista Stati Versamento Oggetto */ else if (lista
                         .equals(getForm().getStatiVersamentoObjectList().getName())
                         && (getForm().getStatiVersamentoObjectList().getTable() != null)
-                        && (getForm().getStatiVersamentoObjectList().getTable().size() > 0)) {
+                        && (!getForm().getStatiVersamentoObjectList().getTable().isEmpty())) {
                     PigStatoObjectRowBean statoObjectRowBean = ((PigStatoObjectRowBean) getForm()
                             .getStatiVersamentoObjectList().getTable().getCurrentRow());
                     getForm().getStatoVersamentoObjectDetail().copyFromBean(statoObjectRowBean);
                 } /* Se ho cliccato su Lista Versatori per cui si generano oggetti */ else if (lista
                         .equals(getForm().getVersatoriGenerazioneOggettiList().getName())
                         && (getForm().getVersatoriGenerazioneOggettiList().getTable() != null)
-                        && (getForm().getVersatoriGenerazioneOggettiList().getTable().size() > 0)) {
+                        && (!getForm().getVersatoriGenerazioneOggettiList().getTable().isEmpty())) {
 
                     // Ricavo i dati di dettaglio
                     BigDecimal idVersTipoObjectDaTrasf = ((PigVersTipoObjectDaTrasfRowBean) getForm()
@@ -535,7 +532,7 @@ public class AmministrazioneAction extends AmministrazioneAbstractAction {
                 } /* Se ho cliccato su Lista Set Parametri versatore per cui si generano oggetti */ else if (lista
                         .equals(getForm().getSetParametriVersatoreList().getName())
                         && (getForm().getSetParametriVersatoreList().getTable() != null)
-                        && (getForm().getSetParametriVersatoreList().getTable().size() > 0)) {
+                        && (!getForm().getSetParametriVersatoreList().getTable().isEmpty())) {
 
                     getForm().getSetParametriVersatoreDetail().setViewMode();
                     getForm().getSetParametriVersatoreDetail().getEliminaSetParametriVersatore()
@@ -569,7 +566,7 @@ public class AmministrazioneAction extends AmministrazioneAbstractAction {
                 /* Se ho cliccato su Lista Tipo Object */
                 if (lista != null && lista.equals(getForm().getTipoObjectList().getName())
                         && (getForm().getTipoObjectList().getTable() != null)
-                        && (getForm().getTipoObjectList().getTable().size() > 0)) {
+                        && (!getForm().getTipoObjectList().getTable().isEmpty())) {
                     getForm().getTipoObject().getFl_crea_tipofile().setHidden(false);
                     getForm().getTipoObject().getFl_crea_tipofile().setEditMode();
                     getForm().getTipoObject().getFl_crea_tipofile().setValue("1");
@@ -6853,6 +6850,7 @@ public class AmministrazioneAction extends AmministrazioneAbstractAction {
     }
 
     // <editor-fold defaultstate="collapsed" desc="Gestione parametri">
+
     /**
      * Carica la pagina di lista parametri SACER PING
      *
@@ -7168,6 +7166,12 @@ public class AmministrazioneAction extends AmministrazioneAbstractAction {
                 && !"1".equals(row.getFlAppartApplic())) {
             getMessageBox().addError(
                     "Il valore del parametro può essere indicato solo se il parametro ha il flag Applicazione alzato");
+            getMessageBox().setViewMode(ViewMode.plain);
+        }
+
+        if ("1".equals(row.getFlAppartApplic()) && StringUtils.isBlank(dsValoreParamApplicValue)) {
+            getMessageBox().addError(
+                    "Attenzione: è necessario inserire il Valore applicativo");
             getMessageBox().setViewMode(ViewMode.plain);
         }
 

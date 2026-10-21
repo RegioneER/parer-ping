@@ -115,7 +115,8 @@
     <Fields Name="FiltriStrumentiUrbanistici" Description="Ricerca Strumenti urbanistici" >
         <ComboBox Type="STRING" Description="Tipo strumento urbanistico" Name="ti_strumento_urbanistico" WithSearchComp="true"/>
         <ComboBox Type="STRING" Description="Fase elaborazione" Name="nm_fase_elaborazione" />
-        <Input Type="DATE" Description="Data creazione" Name="dt_creazione"/>
+        <Input Type="DATE" Description="Data creazione inizio" Name="dt_creazione_inizio"/>
+        <Input Type="DATE" Description="Data creazione fine" Name="dt_creazione_fine"/>
         <Input Type="STRING" Description="Descrizione" Name="cd_oggetto" />
         <ComboBox Type="STRING" Description="Anno" Name="ni_anno" />
         <Input Type="STRING" Description="Identificativo" Name="cd_numero" />
@@ -128,7 +129,7 @@
         <Input Name="dt_burert_filtro" Type="DATE" Description="Data BURERT" />
         <ComboBox Name="cd_repertorio_filtro" Type="STRING" Description="Repertorio" />
         <ComboBox Name="anno_protocollo_filtro" Type="INTEGER" Description="Anno protocollo" />
-        <Input Name="cd_protocollo_filtro" Type="STRING" Description="Numero protocollo" />
+        <Input Name="cd_protocollo_filtro" Type="INTEGER" Description="Numero protocollo" />
         <Input Name="dt_protocollo_filtro" Type="DATE" Description="Data protocollo" />
     </Fields>
     

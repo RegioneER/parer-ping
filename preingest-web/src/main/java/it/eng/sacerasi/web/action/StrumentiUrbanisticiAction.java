@@ -1141,8 +1141,8 @@ public class StrumentiUrbanisticiAction extends StrumentiUrbanisticiAbstractActi
         if (dto.getTiStato().equals(PigStrumentiUrbanistici.TiStato.BOZZA.name())) {
             try {
                 strumentiUrbanisticiEjb.cancellaSU(idStrumentiUrbanistici);
-            } catch (BackendException | ObjectStorageException exe) {
-
+            } catch (BackendException exe) {
+                log.error(exe.getMessage());
             }
             getForm().getStrumentiUrbanisticiList().getTable().remove(riga);
             getMessageBox().addInfo("Strumento urbanistico cancellato con successo");
@@ -1153,7 +1153,7 @@ public class StrumentiUrbanisticiAction extends StrumentiUrbanisticiAbstractActi
         forwardToPublisher(getLastPublisher());
     }
 
-    public void rimuoviFile() throws EMFError, ObjectStorageException, BackendException {
+    public void rimuoviFile() throws EMFError {
         JSONObject result = new JSONObject();
         try {
             String nmFileOrig = getRequest().getParameter("nmFileOrig");
@@ -1166,8 +1166,9 @@ public class StrumentiUrbanisticiAction extends StrumentiUrbanisticiAbstractActi
                 result.put("codice", -1);
                 result.put("messaggio", mex);
             }
-        } catch (JSONException ex) {
-            //
+        } catch (JSONException | BackendException | ObjectStorageException ex) {
+            log.warn("Errore nella cancellazione del file da S3: {}",
+                    getRequest().getParameter("nmFileOrig"), ex);
         }
         redirectToAjax(result);
     }
@@ -1257,17 +1258,8 @@ public class StrumentiUrbanisticiAction extends StrumentiUrbanisticiAbstractActi
             forwardToPublisher(getLastPublisher());
         }
 
-        String annoCollegato1 = getForm().getDatiGeneraliInput().getAnnoCollegato1().getValue();
-        String identificativoCollegato1 = getForm().getDatiGeneraliOutput()
-                .getIdentificativoCollegato1_out().getValue();
-        String annoCollegato2 = getForm().getDatiGeneraliInput().getAnnoCollegato1().getValue();
-        String identificativoCollegato2 = getForm().getDatiGeneraliOutput()
-                .getIdentificativoCollegato2_out().getValue();
-
         BigDecimal idStrumento = getForm().getStrumentiUrbanisticiList().getTable().getCurrentRow()
                 .getBigDecimal(ID_STRUMENTI_URBANISTICI);
-        PigVers enteVersatore = strumentiUrbanisticiHelper
-                .findById(PigStrumentiUrbanistici.class, idStrumento).getPigVer();
 
         if (getMessageBox().isEmpty()) {
             salvaDatiUfficioUrbanistica(getForm().getDatiGeneraliOutput()

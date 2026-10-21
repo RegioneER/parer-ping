@@ -26,7 +26,8 @@ public class RicercaStrumentiUrbanisticiDTO {
 
     private String tiStrumentoUrbanistico;
     private String nmFaseElaborazione;
-    private Date dtCreazione;
+    private Date dtCreazioneInizio;
+    private Date dtCreazioneFine;
     private String cdOggetto;
     private String anno;
     private String cdNumero;
@@ -38,7 +39,7 @@ public class RicercaStrumentiUrbanisticiDTO {
     private Date dtBurert;
     private String cdRepertorio;
     private Long annoProtocollo;
-    private String cdProtocollo;
+    private BigDecimal cdProtocollo;
     private Date dtProtocollo;
     private boolean isUfficioUrbanistica;
 
@@ -50,7 +51,8 @@ public class RicercaStrumentiUrbanisticiDTO {
             boolean isUfficioUrbanistica) throws EMFError {
         this.tiStrumentoUrbanistico = filtri.getTi_strumento_urbanistico().parse();
         this.nmFaseElaborazione = filtri.getNm_fase_elaborazione().parse();
-        this.dtCreazione = filtri.getDt_creazione().parse();
+        this.dtCreazioneInizio = filtri.getDt_creazione_inizio().parse();
+        this.dtCreazioneFine = filtri.getDt_creazione_fine().parse();
         this.cdOggetto = filtri.getCd_oggetto().parse();
         this.anno = filtri.getNi_anno().parse();
         this.cdNumero = filtri.getCd_numero().parse();
@@ -95,16 +97,28 @@ public class RicercaStrumentiUrbanisticiDTO {
         return this.nmFaseElaborazione != null && !this.nmFaseElaborazione.isEmpty();
     }
 
-    public Date getDtCreazione() {
-        return dtCreazione;
+    public Date getDtCreazioneInizio() {
+        return dtCreazioneInizio;
     }
 
-    public void setDtCreazione(Date dtCreazione) {
-        this.dtCreazione = dtCreazione;
+    public void setDtCreazioneInizio(Date dtCreazioneInizio) {
+        this.dtCreazioneInizio = dtCreazioneInizio;
     }
 
-    public boolean isDtCreazione() {
-        return this.dtCreazione != null;
+    public boolean isDtCreazioneInizio() {
+        return this.dtCreazioneInizio != null;
+    }
+
+    public Date getDtCreazioneFine() {
+        return dtCreazioneFine;
+    }
+
+    public void setDtCreazioneFine(Date dtCreazioneFine) {
+        this.dtCreazioneFine = dtCreazioneFine;
+    }
+
+    public boolean isDtCreazioneFine() {
+        return this.dtCreazioneFine != null;
     }
 
     public String getCdOggetto() {
@@ -223,16 +237,16 @@ public class RicercaStrumentiUrbanisticiDTO {
         return this.annoProtocollo != null;
     }
 
-    public String getCdProtocollo() {
+    public BigDecimal getCdProtocollo() {
         return cdProtocollo;
     }
 
-    public void setCdProtocollo(String cdProtocollo) {
+    public void setCdProtocollo(BigDecimal cdProtocollo) {
         this.cdProtocollo = cdProtocollo;
     }
 
     public boolean isCdProtocollo() {
-        return this.cdProtocollo != null && !this.cdProtocollo.isEmpty();
+        return this.cdProtocollo != null;
     }
 
     public Date getDtProtocollo() {

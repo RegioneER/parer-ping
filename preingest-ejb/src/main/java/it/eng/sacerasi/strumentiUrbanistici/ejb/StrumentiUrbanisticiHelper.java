@@ -126,8 +126,12 @@ public class StrumentiUrbanisticiHelper extends GenericHelper {
             queryStr += " AND p.tiFaseStrumento = :tiFaseStrumento ";
         }
 
-        if (rDTO.isDtCreazione()) {
-            queryStr += " AND s.data >= :dtCreazioneStart AND s.data < :dtCreazioneEnd";
+        if (rDTO.isDtCreazioneInizio()) {
+            queryStr += " AND s.data >= :dtCreazioneStart";
+        }
+
+        if (rDTO.isDtCreazioneFine()) {
+            queryStr += " AND s.data < :dtCreazioneEnd";
         }
 
         if (rDTO.isCdOggetto()) {
@@ -190,9 +194,16 @@ public class StrumentiUrbanisticiHelper extends GenericHelper {
             query.setParameter("tiFaseStrumento", rDTO.getNmFaseElaborazione());
         }
 
-        if (rDTO.isDtCreazione()) {
-            query.setParameter("dtCreazioneStart", rDTO.getDtCreazione());
-            query.setParameter("dtCreazioneEnd", DateUtils.addDays(rDTO.getDtCreazione(), 1));
+        if (rDTO.isDtCreazioneInizio()) {
+            query.setParameter("dtCreazioneStart", rDTO.getDtCreazioneInizio());
+        }
+
+        if (rDTO.isDtCreazioneFine()) {
+            // aggiungo un giorno alla data di fine per includere anche la data di fine nella
+            // ricerca
+            Date dtCreazioneFine = new Date(
+                    rDTO.getDtCreazioneFine().getTime() + 24 * 60 * 60 * 1000);
+            query.setParameter("dtCreazioneEnd", dtCreazioneFine);
         }
 
         if (rDTO.isCdOggetto()) {
@@ -273,7 +284,7 @@ public class StrumentiUrbanisticiHelper extends GenericHelper {
         query.setParameter("cdKey", cdKey);
         query.setParameter("cdRepertorio", cdRepertorio);
         query.setParameter("annoProtocollo", new BigDecimal(annoProtocollo));
-        query.setParameter("cdProtocollo", cdProtocollo);
+        query.setParameter("cdProtocollo", new BigDecimal(cdProtocollo));
         List<PigStrumentiUrbanistici> resultList = query.getResultList();
         if (!resultList.isEmpty()) {
             return resultList.get(0);
@@ -833,7 +844,7 @@ public class StrumentiUrbanisticiHelper extends GenericHelper {
     }
 
     public String getAnnoProtocolloFromUfficioUrbanisticaObject(String cdKeyObject) {
-        Pattern pattern = Pattern.compile("^(?:[^_]*_){3}([^_]*)");
+        Pattern pattern = Pattern.compile("^(?:[^_]*_){3}(\\d{4})(?=_|$)");
         Matcher matcher = pattern.matcher(cdKeyObject);
         if (matcher.find()) {
             return matcher.group(1);

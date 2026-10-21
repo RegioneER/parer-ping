@@ -456,6 +456,18 @@ public class AmministrazioneHelper extends GenericHelper {
         return !query.getResultList().isEmpty();
     }
 
+    // MAC 38817
+    public boolean existsPigTipoFileObjectByTipoObject(BigDecimal idTipoObj) {
+        StringBuilder queryStr = new StringBuilder(
+                "SELECT tipoFileObj FROM PigTipoFileObject tipoFileObj ");
+        queryStr.append(
+                "WHERE tipoFileObj.pigTipoObject.idTipoObject = :idTipoObj");
+        Query query = getEntityManager().createQuery(queryStr.toString());
+        query.setParameter("idTipoObj", HibernateUtils.longFrom(idTipoObj));
+
+        return !query.getResultList().isEmpty();
+    }
+
     /**
      * @deprecated
      *

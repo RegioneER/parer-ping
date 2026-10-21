@@ -892,9 +892,8 @@ public class EseguiTrasformazione {
                         .setText(StringEscapeUtils.escapeXml10(strutturaAbilitata.getNmStrut()));
             }
 
-            // MEV22000 - FIXME? diamo per scontato che un oggetto da trasformare abbia uno ed un
-            // solo file allegato,
-            // corretto?
+            // MEV22000 - diamo per scontato che un oggetto da trasformare abbia uno e un
+            // solo file allegato
             PigFileObject pfo = po.getPigFileObjects().get(0);
 
             xmlReport.getRootElement().addElement("DimensioneOggetto").setText(
@@ -994,6 +993,17 @@ public class EseguiTrasformazione {
                         Constants.Stato.ERRORE_TRASFORMAZIONE.name(), Constants.XF_ERROR_CODE,
                         messaggio);
                 logger.error(messaggio, ex);
+
+                impostaErrorePerSUeSisma(po);
+
+                // pulisci i pacchetti già copiati
+                if (zipNames != null) {
+                    for (String zipName : zipNames) {
+                        File zipFile = new File(zipName);
+                        zipFile.delete();
+                    }
+                }
+
                 throw new Exception(messaggio);
             } finally {
                 cleanTransformationDirectory(transformationDirectory);

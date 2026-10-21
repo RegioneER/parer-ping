@@ -655,6 +655,27 @@ public class MonitoraggioHelper extends GenericHelper {
         return monTableBean;
     }
 
+    // MEV 15915
+    /**
+     * Recupera la lista di oggetti collegati con stesso DCM Hash ma diverso Global Hash
+     *
+     * @param dsDcmHashValue    valore del DCM Hash
+     * @param dsGlobalHashValue valore del Global Hash
+     * @return lista di entity bean {@link PigInfoDicom}
+     */
+    public List<PigUnitaDocObject> getUdDiStudiCollegati(String dsDcmHashValue,
+            String dsGlobalHashValue) {
+        String queryStr = "SELECT ud FROM PigInfoDicom dicom " +
+                "JOIN PigUnitaDocObject ud ON dicom.pigObject = ud.pigObject " +
+                "WHERE dicom.dsDcmHash = :dsDcmHash " +
+                "AND dicom.dsGlobalHash <> :dsGlobalHash";
+
+        Query query = getEntityManager().createQuery(queryStr);
+        query.setParameter("dsDcmHash", dsDcmHashValue);
+        query.setParameter("dsGlobalHash", dsGlobalHashValue);
+        return query.getResultList();
+    }
+
     /**
      * Restituisce la lista di oggetti con stesso DCM Hash di un altro oggetto riferiti allo stesso
      * ambiente e versatore
@@ -664,7 +685,7 @@ public class MonitoraggioHelper extends GenericHelper {
      * @param dsDcmHash descrizione hash
      * @return entity bean {@link MonVLisObjTableBean}
      */
-    public MonVLisObjTableBean getMonVLisObjDCMHashViewBean(BigDecimal idObject, BigDecimal idVers,
+    public List<MonVLisObj> getMonVLisObjDCMHashView(BigDecimal idObject, BigDecimal idVers,
             String dsDcmHash) {
         String whereWord = "WHERE ";
         StringBuilder queryStr = new StringBuilder(
@@ -688,8 +709,6 @@ public class MonitoraggioHelper extends GenericHelper {
         queryStr.append(whereWord)
                 .append("vista.idObject = pig.pigObject.idObject AND vista.idObject <> :idObject ");
 
-        // ordina
-        // queryStr.append("ORDER BY vista.nmAmbienteVers, vista.nmVers, vista.dsKeyOrd ASC")
         // CREO LA QUERY ATTRAVERSO L'ENTITY MANAGER
         Query query = getEntityManager().createQuery(queryStr.toString());
 
@@ -706,11 +725,17 @@ public class MonitoraggioHelper extends GenericHelper {
         // ESEGUO LA QUERY E PIAZZO I RISULTATI IN UNA LISTA
         List<MonVLisObj> resultList = query.getResultList();
 
-        List<MonVLisObj> listaObj = resultList.stream()
+        return resultList.stream()
                 .sorted(Comparator.comparing(MonVLisObj::getNmAmbienteVers)
                         .thenComparing(MonVLisObj::getNmVers)
                         .thenComparing(MonVLisObj::getDsKeyOrd))
                 .collect(Collectors.toList());
+    }
+
+    public MonVLisObjTableBean getMonVLisObjDCMHashViewBean(BigDecimal idObject, BigDecimal idVers,
+            String dsDcmHash) {
+
+        List<MonVLisObj> listaObj = getMonVLisObjDCMHashView(idObject, idVers, dsDcmHash);
 
         MonVLisObjTableBean monTableBean = new MonVLisObjTableBean();
 

@@ -49,7 +49,8 @@
                 <sl:newLine />
                 <slf:lblField name="<%=StrumentiUrbanisticiForm.FiltriStrumentiUrbanistici.NM_FASE_ELABORAZIONE %>" colSpan="4" />
                 <sl:newLine />
-                <slf:lblField name="<%=StrumentiUrbanisticiForm.FiltriStrumentiUrbanistici.DT_CREAZIONE%>" colSpan="2" />
+                <slf:lblField name="<%=StrumentiUrbanisticiForm.FiltriStrumentiUrbanistici.DT_CREAZIONE_INIZIO%>" colSpan="2" />
+                <slf:lblField name="<%=StrumentiUrbanisticiForm.FiltriStrumentiUrbanistici.DT_CREAZIONE_FINE%>" colSpan="2" />
                 <sl:newLine />
                 <slf:lblField name="<%=StrumentiUrbanisticiForm.FiltriStrumentiUrbanistici.CD_OGGETTO%>" colSpan="4" />
                 <sl:newLine />

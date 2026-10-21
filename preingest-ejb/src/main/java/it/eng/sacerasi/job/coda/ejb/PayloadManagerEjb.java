@@ -243,11 +243,11 @@ public class PayloadManagerEjb {
                         if (session.getNiUnitaDocVersOk().intValue() == session
                                 .getNiUnitaDocDaVers().intValue() // ho versato correttamente tutte
                                 // le ud per questa sessione.
-                                || (timeoutUd == 0 && errNotDuplicateUd == 0)) {// nessun ud in
-                            // errore critico
+                                || (timeoutUd == 0 && errNotDuplicateUd == 0)) {
+                            // nessun ud in errore critico
                             // tutte le UD contenute nello zip sono state chiuse positivamente o
-                            // sono fallite per errore
-                            // di una chiave già presente e nessuna è andata in timeout
+                            // sono fallite per errore di una chiave già presente e nessuna è andata
+                            // in timeout
                             log.debug(
                                     "{} tutte le UD contenute nello zip sono state chiuse positivamente o sono fallite per errore di una chiave già presente e nessuna è andata in timeout",
                                     infoLog);
@@ -505,22 +505,7 @@ public class PayloadManagerEjb {
                             // a partire dal
                             // parametro "ROOT_FTP"
                             // MAC#15470
-                            if (oggettoPadre.getTiGestOggettiFigli() != null
-                                    && oggettoPadre.getTiGestOggettiFigli().equals(
-                                            Constants.TipoGestioneOggettiFigli.AUTOMATICA.name())) {
-                                for (PigObjectTrasf objectFiglio : oggettoPadre
-                                        .getPigObjectTrasfs()) {
-                                    try {
-                                        deleteDir("", rootDirTrasf,
-                                                objectFiglio.getPigVer().getDsPathTrasf(),
-                                                objectFiglio.getDsPath());
-                                    } catch (InterruptedException e) {
-                                        log.error("Thread interrotto in cancellazione cartella: {}",
-                                                e.getMessage());
-                                        Thread.currentThread().interrupt();
-                                    }
-                                }
-                            }
+                            deletePigObjectTrasf(oggettoPadre);
                             /*
                              * Punto 5) evo#17165 5. se esiste un PIG_STRUMENTI_URBANISTICI avente
                              * cd_key = oggettoPadre.cd_key_object ed il campo ti_stato di
@@ -583,25 +568,7 @@ public class PayloadManagerEjb {
                             // a partire dal
                             // parametro "ROOT_FTP"
                             // MAC#15470
-                            if (oggettoPadre.getTiGestOggettiFigli() != null
-                                    && oggettoPadre.getTiGestOggettiFigli().equals(
-                                            Constants.TipoGestioneOggettiFigli.AUTOMATICA.name())) {
-                                for (PigObjectTrasf objectFiglio : oggettoPadre
-                                        .getPigObjectTrasfs()) {
-                                    try {
-                                        deleteDir("", rootDirTrasf,
-                                                objectFiglio.getPigVer().getDsPathTrasf(),
-                                                objectFiglio.getDsPath());
-                                    } catch (InterruptedException e) {
-                                        log.error("Thread interrotto in cancellazione cartella: {}",
-                                                e.getMessage());
-                                        Thread.currentThread().interrupt();
-                                    }
-                                }
-                            }
-                            // Punto 6) Elimina la cartella dell'oggetto padre
-                            // deleteDir("", rootDir, oggettoPadre.getPigVer().getDsPathInputFtp(),
-                            // Punto ii)
+                            deletePigObjectTrasf(oggettoPadre);
                         } else if (statoPadreCalcolato
                                 .equals(Constants.StatoOggetto.CHIUSO_ERR_VERS.name())) {
                             oggettoPadre.setTiStatoObject(
@@ -623,30 +590,36 @@ public class PayloadManagerEjb {
                             // a partire dal
                             // parametro "ROOT_FTP"
                             // MAC#15470
-                            if (oggettoPadre.getTiGestOggettiFigli() != null
-                                    && oggettoPadre.getTiGestOggettiFigli().equals(
-                                            Constants.TipoGestioneOggettiFigli.AUTOMATICA.name())) {
-                                for (PigObjectTrasf objectFiglio : oggettoPadre
-                                        .getPigObjectTrasfs()) {
-                                    try {
-                                        deleteDir("", rootDirTrasf,
-                                                objectFiglio.getPigVer().getDsPathTrasf(),
-                                                objectFiglio.getDsPath());
-                                    } catch (InterruptedException e) {
-                                        log.error("Thread interrotto in cancellazione cartella: {}",
-                                                e.getMessage());
-                                        Thread.currentThread().interrupt();
-                                    }
-                                }
-                            }
-                            // Punto 7) Elimina la cartella dell'oggetto padre
-                            // deleteDir("", rootDir, oggettoPadre.getPigVer().getDsPathInputFtp(),
+                            deletePigObjectTrasf(oggettoPadre);
                         }
                     }
                 } else {
                     log.debug(
                             "Il calcolo dello stato dell'oggetto padre [{}] ha determinato uno stato NULLO",
                             idOggettoPadre);
+                }
+            }
+        }
+    }
+
+    // MAC 40902
+    public void deletePigObjectTrasf(PigObject oggettoPadre) throws LockingFailedException,
+            NoTransactionAssociatedException, DirectoryNotEmptyException, ResourceException,
+            FileUnderUseException, InsufficientPermissionOnFileException {
+        String rootDirTrasf = commonDb.getRootTrasfParam();
+        if (oggettoPadre.getTiGestOggettiFigli() != null
+                && oggettoPadre.getTiGestOggettiFigli().equals(
+                        Constants.TipoGestioneOggettiFigli.AUTOMATICA.name())) {
+            for (PigObjectTrasf objectFiglio : oggettoPadre
+                    .getPigObjectTrasfs()) {
+                try {
+                    deleteDir("", rootDirTrasf,
+                            objectFiglio.getPigVer().getDsPathTrasf(),
+                            objectFiglio.getDsPath());
+                } catch (InterruptedException e) {
+                    log.error("Thread interrotto in cancellazione cartella: {}",
+                            e.getMessage());
+                    Thread.currentThread().interrupt();
                 }
             }
         }

@@ -63,7 +63,9 @@
                 <slf:lblField name="<%=SismaForm.FiltriSisma.ANNO%>" colSpan="2" />
                 <sl:newLine />
                 <slf:lblField name="<%=SismaForm.FiltriSisma.CD_IDENTIFICATIVO%>" colSpan="2" />
-                <slf:lblField name="<%=SismaForm.FiltriSisma.DT_CREAZIONE%>" colSpan="2" />
+                <sl:newLine />
+                <slf:lblField name="<%=SismaForm.FiltriSisma.DT_CREAZIONE_INIZIO%>" colSpan="2" />
+                <slf:lblField name="<%=SismaForm.FiltriSisma.DT_CREAZIONE_FINE%>" colSpan="2" />
                 <sl:newLine />
                 <slf:lblField name="<%=SismaForm.FiltriSisma.CD_OGGETTO%>" colSpan="4" />
                 <sl:newLine />

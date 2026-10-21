@@ -80,6 +80,8 @@ import it.eng.spagoLite.db.decodemap.DecodeMapIF;
 import java.lang.reflect.InvocationTargetException;
 
 import org.apache.commons.lang3.exception.ExceptionUtils;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 
 /**
  *
@@ -90,6 +92,7 @@ import org.apache.commons.lang3.exception.ExceptionUtils;
 @LocalBean
 public class SismaEjb {
 
+    private static final Logger log = LoggerFactory.getLogger(SismaEjb.class);
     @EJB
     private SismaHelper sismaHelper;
     @EJB
@@ -628,7 +631,7 @@ public class SismaEjb {
         return String.format("%s/%s/%s", nmAmbiente, nmVersatore, cdKey);
     }
 
-    public SismaDto modificaSisma(SismaDto dto) throws ObjectStorageException, BackendException {
+    public SismaDto modificaSisma(SismaDto dto) throws BackendException {
         PigSisma pigSisma = sismaHelper.findByIdWithLock(PigSisma.class, dto.getIdSisma());
         PigSismaValAtto pigSismaValAtto = pigSisma.getPigSismaValAtto();
         PigSismaFaseProgetto pigSismaFaseProgetto = pigSisma.getPigSismaFaseProgetto();
@@ -669,16 +672,24 @@ public class SismaEjb {
                 List<PigSismaDocumenti> l = pigSisma.getPigSismaDocumentis();
                 for (PigSismaDocumenti pigSismaDocumenti : l) {
                     if (pigSismaDocumenti.getPigSismaDocumentiStorage() != null) {
+
                         // MEV 34843
                         PigSismaDocumentiStorage pigSismaDocumentiStorage = pigSismaDocumenti
                                 .getPigSismaDocumentiStorage();
                         BackendStorage backend = backendHelper
                                 .getBackend(pigSismaDocumentiStorage.getIdDecBackend());
-                        ObjectStorageBackend config = backendHelper
-                                .getObjectStorageConfigurationForSisma(backend.getBackendName(),
-                                        pigSismaDocumentiStorage.getNmBucket());
-                        backendHelper.deleteS3Object(config,
-                                pigSismaDocumentiStorage.getCdKeyFile());
+                        try {
+                            ObjectStorageBackend config = backendHelper
+                                    .getObjectStorageConfigurationForSisma(backend.getBackendName(),
+                                            pigSismaDocumentiStorage.getNmBucket());
+                            backendHelper.deleteS3Object(config,
+                                    pigSismaDocumentiStorage.getCdKeyFile());
+                        } catch (ObjectStorageException e) {
+                            log.warn("Errore nella cancellazione del file da S3: {}",
+                                    pigSismaDocumenti.getPigSismaDocumentiStorage()
+                                            .getCdKeyFile(),
+                                    e);
+                        }
                         PigSismaDocumenti pigSismaDocumentiLock = sismaHelper.findByIdWithLock(
                                 PigSismaDocumenti.class, pigSismaDocumenti.getIdSismaDocumenti());
                         pigSismaDocumentiLock.setFlDeleted(Constants.DB_TRUE);
@@ -758,7 +769,7 @@ public class SismaEjb {
                 pigSismaProgettiAg.getDenominazioneIntervento());
     }
 
-    public void cancellaSisma(BigDecimal idSisma) throws ObjectStorageException, BackendException {
+    public void cancellaSisma(BigDecimal idSisma) throws BackendException {
         //
         PigSisma su = sismaHelper.findById(PigSisma.class, idSisma);
         // Rimuove i doc da SO
@@ -770,12 +781,20 @@ public class SismaEjb {
                         .getPigSismaDocumentiStorage();
                 BackendStorage backend = backendHelper
                         .getBackend(pigSismaDocumentiStorage.getIdDecBackend());
-                ObjectStorageBackend config = backendHelper.getObjectStorageConfigurationForSisma(
-                        backend.getBackendName(), pigSismaDocumentiStorage.getNmBucket());
+                try {
+                    ObjectStorageBackend config = backendHelper
+                            .getObjectStorageConfigurationForSisma(
+                                    backend.getBackendName(),
+                                    pigSismaDocumentiStorage.getNmBucket());
 
-                if (backendHelper.doesS3ObjectExist(config,
-                        pigSismaDocumentiStorage.getCdKeyFile())) {
-                    backendHelper.deleteS3Object(config, pigSismaDocumentiStorage.getCdKeyFile());
+                    if (backendHelper.doesS3ObjectExist(config,
+                            pigSismaDocumentiStorage.getCdKeyFile())) {
+                        backendHelper.deleteS3Object(config,
+                                pigSismaDocumentiStorage.getCdKeyFile());
+                    }
+                } catch (ObjectStorageException e) {
+                    log.warn("Errore nella cancellazione del file da S3: {}",
+                            pigSismaDocumentiStorage.getCdKeyFile(), e);
                 }
 
                 sismaHelper.removeEntity(pigSismaDocumentiStorage, true);
@@ -855,7 +874,7 @@ public class SismaEjb {
                 backendHelper.deleteS3Object(config, pigSismaDocumentiStorage.getCdKeyFile());
             }
         } else {
-            str = "Non è possibile eliminare un file di uno sisma già inviato";
+            str = "Non è possibile eliminare un file di un sisma già inviato";
         }
         return str;
     }

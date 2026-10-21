@@ -501,7 +501,7 @@ public class StrumentiUrbanisticiEjb {
     }
 
     public SUDto modificaStrumentoUrbanistico(SUDto dto)
-            throws ObjectStorageException, BackendException {
+            throws BackendException {
         PigStrumentiUrbanistici pigStrumentiUrbanistici = strumentiUrbanisticiHelper
                 .findByIdWithLock(PigStrumentiUrbanistici.class, dto.getIdStrumentiUrbanistici());
         PigStrumUrbPianoStato pigStrumUrbPianoStato = strumentiUrbanisticiHelper
@@ -535,13 +535,18 @@ public class StrumentiUrbanisticiEjb {
                                 .getPigStrumUrbDocumentiStorage();
                         BackendStorage backend = backendHelper
                                 .getBackend(pigStrumUrbDocumentiStorage.getIdDecBackend());
-                        ObjectStorageBackend config = backendHelper
-                                .getObjectStorageConfigurationForStrumentiUrbanistici(
-                                        backend.getBackendName(),
-                                        pigStrumUrbDocumentiStorage.getNmBucket());
+                        try {
+                            ObjectStorageBackend config = backendHelper
+                                    .getObjectStorageConfigurationForStrumentiUrbanistici(
+                                            backend.getBackendName(),
+                                            pigStrumUrbDocumentiStorage.getNmBucket());
+                            backendHelper.deleteS3Object(config,
+                                    pigStrumUrbDocumentiStorage.getCdKeyFile());
+                        } catch (ObjectStorageException e) {
+                            log.warn("Errore nella cancellazione del file da S3: {}",
+                                    pigStrumUrbDocumentiStorage.getCdKeyFile(), e);
+                        }
 
-                        this.backendHelper.deleteS3Object(config,
-                                pigStrumUrbDocumentiStorage.getCdKeyFile());
                         PigStrumUrbDocumenti pigStrumUrbDocumentiLock = strumentiUrbanisticiHelper
                                 .findByIdWithLock(PigStrumUrbDocumenti.class,
                                         pigStrumUrbDocumenti.getIdStrumUrbDocumenti());
@@ -635,7 +640,7 @@ public class StrumentiUrbanisticiEjb {
     }
 
     public void cancellaSU(BigDecimal idStrumentoUrbanistico)
-            throws ObjectStorageException, BackendException {
+            throws BackendException {
         PigStrumentiUrbanistici su = strumentiUrbanisticiHelper
                 .findById(PigStrumentiUrbanistici.class, idStrumentoUrbanistico);
         // Rimuove i doc da SO
@@ -646,15 +651,20 @@ public class StrumentiUrbanisticiEjb {
                         .getPigStrumUrbDocumentiStorage();
                 BackendStorage backend = backendHelper
                         .getBackend(pigStrumUrbDocumentiStorage.getIdDecBackend());
-                ObjectStorageBackend config = backendHelper
-                        .getObjectStorageConfigurationForStrumentiUrbanistici(
-                                backend.getBackendName(),
-                                pigStrumUrbDocumentiStorage.getNmBucket());
+                try {
+                    ObjectStorageBackend config = backendHelper
+                            .getObjectStorageConfigurationForStrumentiUrbanistici(
+                                    backend.getBackendName(),
+                                    pigStrumUrbDocumentiStorage.getNmBucket());
 
-                if (backendHelper.doesS3ObjectExist(config,
-                        pigStrumUrbDocumentiStorage.getCdKeyFile())) {
-                    this.backendHelper.deleteS3Object(config,
-                            pigStrumUrbDocumentiStorage.getCdKeyFile());
+                    if (backendHelper.doesS3ObjectExist(config,
+                            pigStrumUrbDocumentiStorage.getCdKeyFile())) {
+                        this.backendHelper.deleteS3Object(config,
+                                pigStrumUrbDocumentiStorage.getCdKeyFile());
+                    }
+                } catch (ObjectStorageException e) {
+                    log.warn("Errore nella cancellazione del file da S3: {}",
+                            pigStrumUrbDocumentiStorage.getCdKeyFile(), e);
                 }
 
                 strumentiUrbanisticiHelper.removeEntity(pigStrumUrbDocumentiStorage, true);

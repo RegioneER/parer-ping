@@ -40,7 +40,8 @@ public class RicercaSismaDTO implements Serializable {
     private String cdRegistroAgenzia;
     private String cdNumeroAgenzia;
     private BigDecimal annoAgenzia;
-    private Date dtCreazione;
+    private Date dtCreazioneInizio;
+    private Date dtCreazioneFine;
 
     private boolean isAgenzia;
 
@@ -57,7 +58,8 @@ public class RicercaSismaDTO implements Serializable {
         this.anno = filtri.getAnno().parse();
         this.cdIdentificativo = filtri.getCd_identificativo().parse();
         this.cdOggetto = filtri.getCd_oggetto().parse();
-        this.dtCreazione = filtri.getDt_creazione().parse();
+        this.dtCreazioneInizio = filtri.getDt_creazione_inizio().parse();
+        this.dtCreazioneFine = filtri.getDt_creazione_fine().parse();
         this.cdRegistroAgenzia = filtri.getCd_registro_agenzia().parse();
         this.cdNumeroAgenzia = filtri.getCd_num_agenzia().parse();
         this.annoAgenzia = filtri.getAnno_agenzia().parse();
@@ -221,16 +223,28 @@ public class RicercaSismaDTO implements Serializable {
         return this.annoAgenzia != null;
     }
 
-    public Date getDtCreazione() {
-        return dtCreazione;
+    public Date getDtCreazioneInizio() {
+        return dtCreazioneInizio;
     }
 
-    public void setDtCreazione(Date dtCreazione) {
-        this.dtCreazione = dtCreazione;
+    public void setDtCreazioneInizio(Date dtCreazioneInizio) {
+        this.dtCreazioneInizio = dtCreazioneInizio;
     }
 
-    public boolean isDtCreazione() {
-        return this.dtCreazione != null;
+    public boolean isDtCreazioneInizio() {
+        return this.dtCreazioneInizio != null;
+    }
+
+    public Date getDtCreazioneFine() {
+        return dtCreazioneFine;
+    }
+
+    public void setDtCreazioneFine(Date dtCreazioneFine) {
+        this.dtCreazioneFine = dtCreazioneFine;
+    }
+
+    public boolean isDtCreazioneFine() {
+        return this.dtCreazioneFine != null;
     }
 
     public boolean isAgenzia() {

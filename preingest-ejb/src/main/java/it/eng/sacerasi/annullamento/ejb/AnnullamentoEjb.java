@@ -19,6 +19,7 @@ import java.math.BigDecimal;
 import java.util.Calendar;
 import java.util.Date;
 import java.util.List;
+import java.util.Set;
 
 import javax.annotation.Resource;
 import javax.ejb.EJB;
@@ -28,6 +29,7 @@ import javax.ejb.Stateless;
 import javax.ejb.TransactionAttribute;
 import javax.ejb.TransactionAttributeType;
 import javax.interceptor.Interceptors;
+import javax.resource.ResourceException;
 import javax.xml.XMLConstants;
 import javax.xml.bind.JAXBException;
 import javax.xml.bind.Marshaller;
@@ -36,11 +38,13 @@ import javax.xml.parsers.DocumentBuilderFactory;
 import javax.xml.xpath.*;
 
 import it.eng.sacerasi.entity.*;
+import it.eng.sacerasi.web.util.CheckNumeric;
 import org.apache.poi.ss.formula.functions.T;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.w3c.dom.Document;
 import org.w3c.dom.NodeList;
+import org.xadisk.filesystem.exceptions.*;
 import org.xml.sax.InputSource;
 
 import it.eng.parer.ws.xml.richAnnullVers.RichiestaAnnullamentoVersamenti;
@@ -300,6 +304,16 @@ public class AnnullamentoEjb {
         }
     }
 
+    // MAC 40902
+    private static final Set<String> STATI_TRASFORMABILI_ANNULLABILI = Set.of(
+            Constants.StatoOggetto.IN_ATTESA_FILE.name(),
+            Constants.StatoOggetto.DA_TRASFORMARE.name(),
+            Constants.StatoOggetto.CHIUSO_ERR_NOTIF.name(),
+            Constants.StatoOggetto.TRASFORMAZIONE_NON_ATTIVA.name(),
+            Constants.StatoOggetto.CHIUSO_ERR_VERIFICA_HASH.name(),
+            Constants.StatoOggetto.CHIUSO_ERR_TRASFORMAZIONE.name(),
+            Constants.StatoOggetto.CHIUSO_ERR_VERSAMENTO_A_PING.name());
+
     @TransactionAttribute(TransactionAttributeType.REQUIRES_NEW)
     public RichiestaSacerInput eseguiAnnullamentoPing(BigDecimal idObject,
             boolean richiestoAnnullamentoVersamentiDocumenti,
@@ -312,42 +326,17 @@ public class AnnullamentoEjb {
         RichiestaSacerInput input = null;
 
         if (tiVers.equals(Constants.TipoVersamento.DA_TRASFORMARE.name())) {
+            boolean statoValido = STATI_TRASFORMABILI_ANNULLABILI
+                    .contains(object.getTiStatoObject());
+            boolean hasOggettiGeneratiDaTrasf = !object.getPigObjectTrasfs().isEmpty();
+
             // Punto 4 e 5 dell'analisi
-            if (!(object.getTiStatoObject().equals(Constants.StatoOggetto.IN_ATTESA_FILE.name())
-                    || object.getTiStatoObject()
-                            .equals(Constants.StatoOggetto.DA_TRASFORMARE.name())
-                    // MEV #14561 - Estensione annullamento oggetti in errore
-                    || object.getTiStatoObject()
-                            .equals(Constants.StatoOggetto.CHIUSO_ERR_NOTIF.name())
-                    || object.getTiStatoObject()
-                            .equals(Constants.StatoOggetto.TRASFORMAZIONE_NON_ATTIVA.name())
-                    || object.getTiStatoObject()
-                            .equals(Constants.StatoOggetto.CHIUSO_ERR_VERIFICA_HASH.name())
-                    || object.getTiStatoObject()
-                            .equals(Constants.StatoOggetto.CHIUSO_ERR_TRASFORMAZIONE.name())
-                    || object.getTiStatoObject()
-                            .equals(Constants.StatoOggetto.CHIUSO_ERR_VERSAMENTO_A_PING.name())
-                    || !object.getPigObjectTrasfs().isEmpty())) {
+            if (!(statoValido || hasOggettiGeneratiDaTrasf)) {
                 // se il controllo fallisce...
                 throw new ParerUserError("L'oggetto di tipo SIP " + tiVers + " e stato "
                         + object.getTiStatoObject() + " non è annullabile");
                 // MEV#14652
-            } else if ((!richiestoAnnullamentoVersamentiDocumenti) && (object.getTiStatoObject()
-                    .equals(Constants.StatoOggetto.IN_ATTESA_FILE.name())
-                    // MEV #14561 - Estensione annullamento oggetti in errore
-                    || object.getTiStatoObject()
-                            .equals(Constants.StatoOggetto.CHIUSO_ERR_NOTIF.name())
-                    || object.getTiStatoObject()
-                            .equals(Constants.StatoOggetto.DA_TRASFORMARE.name())
-                    || object.getTiStatoObject()
-                            .equals(Constants.StatoOggetto.TRASFORMAZIONE_NON_ATTIVA.name())
-                    || object.getTiStatoObject()
-                            .equals(Constants.StatoOggetto.CHIUSO_ERR_VERIFICA_HASH.name())
-                    || object.getTiStatoObject()
-                            .equals(Constants.StatoOggetto.CHIUSO_ERR_TRASFORMAZIONE.name())
-                    || object.getTiStatoObject()
-                            .equals(Constants.StatoOggetto.CHIUSO_ERR_VERSAMENTO_A_PING.name()))) {
-
+            } else if (!richiestoAnnullamentoVersamentiDocumenti && statoValido) {
                 logger.debug(
                         "Aggiorna l'oggetto con stato ANNULLATO e registra un nuovo stato corrente della sessione");
                 // Aggiorna l'oggetto con stato ANNULLATO e registra un nuovo stato corrente della
@@ -355,6 +344,13 @@ public class AnnullamentoEjb {
                 object.setTiStatoObject(Constants.StatoOggetto.ANNULLATO.name());
                 monitoraggioHelper.creaStatoSessione(object.getIdLastSessioneIngest(),
                         Constants.StatoSessioneIngest.ANNULLATA.name(), now);
+
+                // cancella gli oggetti generati da trasformazione
+                try {
+                    payloadManagerHelper.deletePigObjectTrasf(object);
+                } catch (Exception e) {
+                    throw new ParerUserError(e.getMessage());
+                }
                 annullamentoEventualeStrumentoUrbanistico(object, tipoObject.getTiVersFile());
                 annullamentoEventualeSisma(object, tipoObject.getTiVersFile());
             }
@@ -996,7 +992,8 @@ public class AnnullamentoEjb {
                     String cdProtocollo = strumentiUrbanisticiHelper
                             .getCdProtocolloFromUfficioUrbanisticaObject(oggPadre.getCdKeyObject());
                     if (!cdRepertorio.isEmpty() && !annoProtocollo.isEmpty()
-                            && !cdProtocollo.isEmpty()) {
+                            && CheckNumeric.isNumeric(annoProtocollo)
+                            && !cdProtocollo.isEmpty() && CheckNumeric.isNumeric(cdProtocollo)) {
                         s = strumentiUrbanisticiHelper.getSUByCdKeyAndDatiUfficio(
                                 strumentiUrbanisticiHelper.getCdKeyFromUfficioUrbanisticaObject(
                                         oggPadre.getCdKeyObject()),
@@ -1017,7 +1014,8 @@ public class AnnullamentoEjb {
                 String cdProtocollo = strumentiUrbanisticiHelper
                         .getCdProtocolloFromUfficioUrbanisticaObject(object.getCdKeyObject());
                 if (!cdRepertorio.isEmpty() && !annoProtocollo.isEmpty()
-                        && !cdProtocollo.isEmpty()) {
+                        && CheckNumeric.isNumeric(annoProtocollo)
+                        && !cdProtocollo.isEmpty() && CheckNumeric.isNumeric(cdProtocollo)) {
                     s = strumentiUrbanisticiHelper.getSUByCdKeyAndDatiUfficio(
                             strumentiUrbanisticiHelper
                                     .getCdKeyFromUfficioUrbanisticaObject(object.getCdKeyObject()),

@@ -15,6 +15,7 @@ package it.eng.sacerasi.job.preparaxml.ejb;
 
 import java.io.StringWriter;
 import java.lang.reflect.Method;
+import java.math.BigDecimal;
 import java.text.DateFormat;
 import java.text.SimpleDateFormat;
 import java.util.Comparator;
@@ -31,6 +32,9 @@ import javax.xml.bind.Marshaller;
 import javax.xml.parsers.DocumentBuilder;
 import javax.xml.parsers.DocumentBuilderFactory;
 
+import it.eng.sacerasi.entity.*;
+import it.eng.sacerasi.viewEntity.MonVLisObj;
+import it.eng.sacerasi.web.helper.MonitoraggioHelper;
 import org.apache.commons.text.WordUtils;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -65,11 +69,6 @@ import it.eng.parer.ws.xml.versReqMultiMedia.ComponenteType.ForzaFormato;
 import it.eng.parer.ws.xml.versReqMultiMedia.ComponenteType.ForzaHash;
 import it.eng.parer.ws.xml.versReqMultiMedia.IndiceMM;
 import it.eng.sacerasi.common.Constants;
-import it.eng.sacerasi.entity.PigAttribDatiSpec;
-import it.eng.sacerasi.entity.PigInfoDicom;
-import it.eng.sacerasi.entity.PigObject;
-import it.eng.sacerasi.entity.PigTipoObject;
-import it.eng.sacerasi.entity.PigXsdDatiSpec;
 import it.eng.sacerasi.exception.ParerInternalError;
 import it.eng.sacerasi.job.preparaxml.dto.FileUnitaDoc;
 import it.eng.sacerasi.job.preparaxml.dto.OggettoInCoda;
@@ -86,13 +85,14 @@ public class ProduzioneXmlEjb {
     // Singleton Ejb di gestione cache dei parser Castor
     @EJB
     XmlContextCache xmlContextCache;
+    @EJB
+    private MonitoraggioHelper monitoraggioHelper;
 
     /**
      * Esegue la produzione degli xml di versamento e di indice multimedia con i dati contenuti
      * nell'oggetto in coda
      *
      * @param oggetto l'oggetto in coda
-     *
      * @throws ParerInternalError In caso di eccezione
      */
     public void produci(OggettoInCoda oggetto) throws ParerInternalError {
@@ -539,6 +539,28 @@ public class ProduzioneXmlEjb {
             unitaDoc.setDocumentiCollegati(new DocumentoCollegatoType());
             popolaDocumentiCollegati(unitaDoc.getDocumentiCollegati(),
                     unitaDocumentaria.getDocumentiCollegati());
+        }
+
+        // MEV15915 - inserire collegamento alle ud dei DICOM modificati
+        if (obj.getTipoOggetto() == Constants.TipiOggetto.STUDIO_DICOM) {
+            for (PigInfoDicom infoDicom : obj.getRifPigObject().getPigInfoDicoms()) {
+                List<PigUnitaDocObject> linkedDpiList = monitoraggioHelper.getUdDiStudiCollegati(
+                        infoDicom.getDsDcmHash(), infoDicom.getDsGlobalHash());
+                for (PigUnitaDocObject linkedDpiUd : linkedDpiList) {
+                    it.eng.parer.ws.xml.versReq.DocumentoCollegatoType.DocumentoCollegato docCol = new it.eng.parer.ws.xml.versReq.DocumentoCollegatoType.DocumentoCollegato();
+                    docCol.setChiaveCollegamento(new ChiaveType());
+                    docCol.getChiaveCollegamento()
+                            .setAnno(linkedDpiUd.getAaUnitaDocSacer().intValue());
+                    docCol.getChiaveCollegamento().setNumero(linkedDpiUd.getCdKeyUnitaDocSacer());
+                    docCol.getChiaveCollegamento()
+                            .setTipoRegistro(linkedDpiUd.getCdRegistroUnitaDocSacer());
+                    docCol.setDescrizioneCollegamento("Studio DICOM omologo (DCM hash coincidente, global hash diverso)");
+                    if (unitaDoc.getDocumentiCollegati() == null) {
+                        unitaDoc.setDocumentiCollegati(new DocumentoCollegatoType());
+                    }
+                    unitaDoc.getDocumentiCollegati().getDocumentoCollegato().add(docCol);
+                }
+            }
         }
     }
 

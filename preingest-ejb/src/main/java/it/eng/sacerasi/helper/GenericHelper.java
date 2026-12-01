@@ -36,7 +36,7 @@ public class GenericHelper implements HelperInterface {
     private static final Logger logger = LoggerFactory.getLogger(GenericHelper.class);
 
     @PersistenceContext(unitName = "SacerAsiJPA")
-    private EntityManager entityManager;
+    protected EntityManager entityManager;
 
     @Override
     public EntityManager getEntityManager() {

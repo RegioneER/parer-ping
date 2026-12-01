@@ -29,7 +29,7 @@
         <div id="content">
             <slf:messageBox />
             <sl:newLine skipLine="true"/>
-            <form  method="post" action="<c:url value="./Login.html"/>"  >
+            <form  method="post" action="<c:url value="./Login.html"/>" autocomplete="off" >
 
 
                 <div id="contenuto">
@@ -49,12 +49,12 @@
 
                                     <!--username-->
                                     <label class="slLabel w40" for="txtUsername">Username:&nbsp;</label>
-                                    <input name="username" class="slText w40" type="text" accesskey="U" id="txtUsername"/>
+                                    <input name="username" class="slText w40" type="text" accesskey="U" id="txtUsername" autocomplete="username"/>
 
                                     <div class="newLine skipLine"></div>
                                     <!-- vecchia password-->
                                     <label class="slLabel w40" for="txtOldPassword" accesskey="P" >Password:&nbsp;</label>
-                                    <input name="password" class="slText w40" type="password" id="txtOldPassword"/>
+                                    <input name="password" class="slText w40" type="password" id="txtOldPassword" autocomplete="current-password"/>
 
                                     <div class="newLine skipLine"></div>
 

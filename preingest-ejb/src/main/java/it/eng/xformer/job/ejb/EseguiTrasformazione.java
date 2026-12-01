@@ -672,9 +672,6 @@ public class EseguiTrasformazione {
                             Constants.Stato.DA_TRASFORMARE.name(), Constants.XF_WARNING_CODE,
                             "Coda piena su kettle server.");
                     logger.info(messaggio);
-
-                    impostaErrorePerSUeSisma(po);
-
                 }
 
             } else {

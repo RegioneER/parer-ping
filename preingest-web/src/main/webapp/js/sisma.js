@@ -30,13 +30,13 @@ function initWizardStep1InsertMode() {
     });
     // Atti
     $("#Id_sisma_val_atto").change(function () {
-        $('#Ti_atto_out').html($('#Id_sisma_val_atto option:selected').text());
+        $('#Ti_atto_out').text($('#Id_sisma_val_atto option:selected').text());
         settaFlagModificato();
     });
 
     $('#Numero, #Anno').change(function () {
-        $('#Numero_out').html($('#Numero').val());
-        $('#Anno_out').html($('#Anno').val());
+        $('#Numero_out').text($('#Numero').val());
+        $('#Anno_out').text($('#Anno').val());
         settaFlagModificato();
     });
 }
@@ -119,7 +119,7 @@ function initWizardStep1UpdateMode() {
     }).change(function () {
         if (attoOld !== $(this).val()) {
             settaFlagModificato();
-            $('#Ti_atto_out').html($('#Id_sisma_val_atto option:selected').text());
+            $('#Ti_atto_out').text($('#Id_sisma_val_atto option:selected').text());
             return true;
         }
     });
@@ -130,7 +130,7 @@ function initWizardStep1UpdateMode() {
     }).change(function () {
         if (nmAnnoOld !== $(this).val()) {
             settaFlagModificato();
-            $('#Anno_out').html($('#Anno').val());
+            $('#Anno_out').text($('#Anno').val());
             return true;
         }
     });
@@ -141,7 +141,7 @@ function initWizardStep1UpdateMode() {
     }).change(function () {
         if (nmNumeroOld !== $(this).val()) {
             settaFlagModificato();
-            $('#Numero_out').html($('#Numero').val());
+            $('#Numero_out').text($('#Numero').val());
             return true;
         }
     });
@@ -158,18 +158,18 @@ function selezioneFinanziamento(dropDown) {
         arrayValori.forEach(function (item) {
             dropDownIdSismaProgettiAg.append(new Option(item[1], item[0].slice(1)));
         });
-        $("#Ds_tipo_finanziamento_out").html(testo);
+        $("#Ds_tipo_finanziamento_out").text(testo);
         $("#Ds_tipo_finanziamento_out_hidden").val(testo);
-        $("#Codice_intervento_out").html('');
-        $("#Denominazione_intervento_out").html('');
-        $("#Ds_fase_sisma_out").html('');
-        $("#Ds_stato_progetto_out").html('');
+        $("#Codice_intervento_out").text('');
+        $("#Denominazione_intervento_out").text('');
+        $("#Ds_fase_sisma_out").text('');
+        $("#Ds_stato_progetto_out").text('');
         $("#Id_sisma_fase_progetto").empty();
         $("#Id_sisma_stato_progetto").empty();
-        $("#Cd_key_out").html('');
-        $("#Cd_key_out_hidden").html('');
-        $("#Oggetto_out").html('');
-        $("#Oggetto").html('');
+        $("#Cd_key_out").text('');
+        $("#Cd_key_out_hidden").text('');
+        $("#Oggetto_out").text('');
+        $("#Oggetto").text('');
     });
 }
 
@@ -185,28 +185,28 @@ function selezioneIntervento(dropDown) {
         arrayValori.forEach(function (val) {
             dropDownIdSismaFase.append(new Option(val[1], val[0].slice(1)));
         });
-        $("#Codice_intervento_out").html(testo);
-        $("#Denominazione_intervento_out").html(oggetto.denominazioneIntervento);
+        $("#Codice_intervento_out").text(testo);
+        $("#Denominazione_intervento_out").text(oggetto.denominazioneIntervento);
 
         // MAC#25468: Progetti ricostruzione: correzione modalità di valorizzazione dei dati dell'intervento
-        $("#Ubicazione_comune_out").html(oggetto.ubicazioneComune);
-        $("#Ubicazione_provincia_out").html(oggetto.ubicazioneProvincia);
-        $("#Ente_proprietario_out").html(oggetto.enteProprietario);
-        $("#Natura_ente_proprietario_out").html(oggetto.naturaEnteProprietario);
+        $("#Ubicazione_comune_out").text(oggetto.ubicazioneComune);
+        $("#Ubicazione_provincia_out").text(oggetto.ubicazioneProvincia);
+        $("#Ente_proprietario_out").text(oggetto.enteProprietario);
+        $("#Natura_ente_proprietario_out").text(oggetto.naturaEnteProprietario);
         //
 
         // Imposta il nuovo valore per il soggetto a tutela
         $("#Fl_intervento_soggetto_a_tutela").val(oggetto.flInterventoSoggettoATutela);
         $("#Id_sisma_stato_progetto").empty();
-        $("#Ti_fase_sisma_out").html('');
+        $("#Ti_fase_sisma_out").text('');
         $("#Ti_fase_sisma_out_hidden").val('');
-        $("#Ds_fase_sisma_out").html('');
+        $("#Ds_fase_sisma_out").text('');
         $("#Ds_fase_sisma_out_hidden").val('');
-        $("#Ds_stato_progetto_out").html('');
-        $("#Cd_key_out").html('');
-        $("#Cd_key_out_hidden").html('');
-        $("#Oggetto_out").html('');
-        $("#Oggetto").html('');
+        $("#Ds_stato_progetto_out").text('');
+        $("#Cd_key_out").text('');
+        $("#Cd_key_out_hidden").text('');
+        $("#Oggetto_out").text('');
+        $("#Oggetto").text('');
     });
 }
 
@@ -221,21 +221,21 @@ function selezioneFase(dropDown) {
         arrayValori.forEach(function (val) {
             dropDownIdSismaStato.append(new Option(val[1], val[0].slice(1)));
         });
-        $("#Ti_fase_sisma_out").html(idSismaFaseProgetto);
+        $("#Ti_fase_sisma_out").text(idSismaFaseProgetto);
         $("#Ti_fase_sisma_out_hidden").val(idSismaFaseProgetto);
-        $("#Ds_fase_sisma_out").html(testo);
+        $("#Ds_fase_sisma_out").text(testo);
         $("#Ds_fase_sisma_out_hidden").val(testo);
-        $("#Ds_stato_progetto_out").html('');
-        $("#Cd_key_out").html('');
-        $("#Cd_key_out_hidden").html('');
-        $("#Oggetto_out").html('');
-        $("#Oggetto").html('');
+        $("#Ds_stato_progetto_out").text('');
+        $("#Cd_key_out").text('');
+        $("#Cd_key_out_hidden").text('');
+        $("#Oggetto_out").text('');
+        $("#Oggetto").text('');
     });
 }
 
 function selezioneStato(dropDown) {
     var testo = $(dropDown).find('option:selected').text();
-    $("#Ds_stato_progetto_out").html(testo);
+    $("#Ds_stato_progetto_out").text(testo);
 }
 
 function settaFlagModificato() {

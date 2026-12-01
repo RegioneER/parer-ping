@@ -83,6 +83,8 @@ public class StatusMonitorGen {
         if (rispostaWs.getSeverity() != IRispostaWS.SeverityEnum.ERROR) {
             // monitoraggio degli altri parametri
             altriStatusMonitor.calcolaStatoDatabase(tmpLstAltro);
+            altriStatusMonitor.calcolaPresenzaRecordOutboxStuck(tmpLstAltro);
+            altriStatusMonitor.calcolaStatoJobCleanupOutbox(tmpLstAltro);
         }
         //
         if (rispostaWs.getSeverity() != IRispostaWS.SeverityEnum.ERROR) {

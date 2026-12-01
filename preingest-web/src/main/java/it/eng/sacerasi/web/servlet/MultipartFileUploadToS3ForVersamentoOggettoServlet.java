@@ -16,6 +16,8 @@ import java.io.IOException;
 import java.io.InputStream;
 import java.math.BigDecimal;
 import java.util.ArrayList;
+import java.util.LinkedHashMap;
+import java.util.Map;
 
 import javax.ejb.EJB;
 import javax.jws.WebService;
@@ -26,6 +28,8 @@ import javax.servlet.http.HttpServlet;
 import javax.servlet.http.HttpServletRequest;
 import javax.servlet.http.HttpServletResponse;
 
+import com.fasterxml.jackson.core.JsonProcessingException;
+import com.fasterxml.jackson.databind.ObjectMapper;
 import org.apache.commons.fileupload.FileItemIterator;
 import org.apache.commons.fileupload.FileItemStream;
 import org.apache.commons.fileupload.servlet.ServletFileUpload;
@@ -75,10 +79,10 @@ public class MultipartFileUploadToS3ForVersamentoOggettoServlet extends HttpServ
     private static final Logger log = LoggerFactory
             .getLogger(MultipartFileUploadToS3ForVersamentoOggettoServlet.class);
     private static final long serialVersionUID = 3447685998419256747L;
-    private static final String RESP_SUCCESS = "{\"jsonrpc\" : \"2.0\", \"result\" : {\"code\": 200, \"message\": \"Errore nell'apertura dello stream.\"}, \"id\" : \"id\"}";
-    private static final String RESP_ERROR_MULTIPART = "{\"jsonrpc\" : \"2.0\", \"result\" : {\"code\": 501, \"message\": \"Errore nell'apertura dello stream.\"}, \"id\" : \"id\"}";
-    private static final String RESP_ERROR_GENERIC = "{\"jsonrpc\" : \"2.0\", \"result\" : {\"code\": 503, \"message\": \"Errore inatteso.\"}, \"id\" : \"id\"}";
-    private static final String RESP_ERROR_OS_DISABLED = "{\"jsonrpc\" : \"2.0\", \"result\" : {\"code\": 504, \"message\": \"Server Object Storage non abilitato per questo oggetto.\"}, \"id\" : \"id\"}";
+    private static final String RESP_SUCCESS = "OK";
+    private static final String RESP_ERROR_MULTIPART = "Errore nell'apertura dello stream.";
+    private static final String RESP_ERROR_GENERIC = "Errore inatteso.";
+    private static final String RESP_ERROR_OS_DISABLED = "Server Object Storage non abilitato per questo oggetto.";
 
     public static final String JSON = "application/json";
     public static final int BUF_SIZE = 2 * 1024;
@@ -111,7 +115,8 @@ public class MultipartFileUploadToS3ForVersamentoOggettoServlet extends HttpServ
     @Override
     protected void doPost(HttpServletRequest req, HttpServletResponse resp)
             throws ServletException, IOException {
-        String responseString = RESP_SUCCESS;
+        String responseString = buildResponse(200, RESP_SUCCESS);
+        int responseCode = 200;
         boolean isMultipart = ServletFileUpload.isMultipartContent(req);
         int chunk = 0;
         int chunks = 0;
@@ -240,9 +245,10 @@ public class MultipartFileUploadToS3ForVersamentoOggettoServlet extends HttpServ
                                 .getBackendForVersamento(idAmbiente, idVers, idTipoObject);
 
                         if (!backendVersamento.isObjectStorage()) {
-                            responseString = RESP_ERROR_OS_DISABLED;
+                            resp.setStatus(504);
                             resp.setContentType(JSON);
-                            byte[] responseBytes = responseString.getBytes();
+                            byte[] responseBytes = buildResponse(504, RESP_ERROR_OS_DISABLED)
+                                    .getBytes();
                             resp.setContentLength(responseBytes.length);
                             ServletOutputStream output = resp.getOutputStream();
                             output.write(responseBytes);
@@ -290,10 +296,12 @@ public class MultipartFileUploadToS3ForVersamentoOggettoServlet extends HttpServ
                     }
                 }
             } catch (ObjectStorageException e) {
+                responseString = buildResponse(505, e.getMessage());
+                responseCode = 505;
                 log.error("MultipartFileUploadToS3ForVersamentoOggettoServlet", e);
             } catch (ParerUserError e) {
-                responseString = "{\"jsonrpc\" : \"2.0\", \"result\" : {\"code\": 505, \"message\": \""
-                        + e.getMessage() + "\"}, \"id\" : \"id\"}";
+                responseString = buildResponse(505, e.getMessage());
+                responseCode = 505;
                 log.error("MultipartFileUploadToS3ForVersamentoOggettoServlet", e);
 
                 if (input != null) {
@@ -302,7 +310,8 @@ public class MultipartFileUploadToS3ForVersamentoOggettoServlet extends HttpServ
                     IOUtils.toByteArray(input);
                 }
             } catch (Exception ex) {
-                responseString = RESP_ERROR_GENERIC;
+                responseString = buildResponse(503, RESP_ERROR_GENERIC);
+                responseCode = 503;
                 log.error("MultipartFileUploadToS3ForVersamentoOggettoServlet", ex);
 
                 if (input != null) {
@@ -321,7 +330,8 @@ public class MultipartFileUploadToS3ForVersamentoOggettoServlet extends HttpServ
             }
         } // Non una multi-part MIME request.
         else {
-            responseString = RESP_ERROR_MULTIPART;
+            responseString = buildResponse(501, RESP_ERROR_MULTIPART);
+            responseCode = 501;
         }
 
         if (chunk == chunks - 1) {
@@ -330,6 +340,7 @@ public class MultipartFileUploadToS3ForVersamentoOggettoServlet extends HttpServ
         }
 
         resp.setContentType(JSON);
+        resp.setStatus(responseCode);
         byte[] responseBytes = responseString.getBytes();
         resp.setContentLength(responseBytes.length);
         ServletOutputStream output = resp.getOutputStream();
@@ -815,6 +826,24 @@ public class MultipartFileUploadToS3ForVersamentoOggettoServlet extends HttpServ
             throw new ParerUserError(
                     "La dimensione del file non pu\u00F2 superare la dimensione massima prevista che \u00E8 pari a "
                             + dim + " Byte.");
+        }
+    }
+
+    private static final ObjectMapper MAPPER = new ObjectMapper();
+
+    private static String buildResponse(int code, String message) {
+        Map<String, Object> result = new LinkedHashMap<>();
+        result.put("code", code);
+        result.put("message", message);
+        Map<String, Object> body = new LinkedHashMap<>();
+        body.put("jsonrpc", "2.0");
+        body.put("result", result);
+        body.put("id", "id");
+        try {
+            return MAPPER.writeValueAsString(body);
+        } catch (JsonProcessingException ex) {
+            log.error("Errore nella serializzazione della risposta", ex);
+            return buildResponse(503, RESP_ERROR_GENERIC);
         }
     }
 }

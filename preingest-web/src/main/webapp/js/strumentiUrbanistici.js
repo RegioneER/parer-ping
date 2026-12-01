@@ -30,13 +30,13 @@ function initWizardStep1InsertMode() {
     });
     $("#Ti_atto").change(function () {
         let tiAttoOut = $("#Ti_atto option:selected").text() ? $("#Ti_atto option:selected").text() : '';
-        $("#Ti_atto_out").html(tiAttoOut);
+        $("#Ti_atto_out").text(tiAttoOut);
         settaFlagModificato();
     });
 
     $('#Anno').change(() => {
         settaFlagModificato();
-        $('#Anno_out').html($('#Anno').val());
+        $('#Anno_out').text($('#Anno').val());
     });
 
     $('#Numero').change(settaFlagModificato);
@@ -100,13 +100,13 @@ function initWizardStep1UpdateMode() {
             attivazioneCollegamentiPerFase();
             settaFlagModificato();
             let tiAttoOut = $( "#Ti_atto option:selected" ).text()? $( "#Ti_atto option:selected" ).text() : '';
-            $("#Ti_atto_out").html(tiAttoOut);
+            $("#Ti_atto_out").text(tiAttoOut);
             return true;
         } else {
             pulisceCollegamenti();
             attivazioneCollegamentiPerFase();
             let tiAttoOut = $("#Ti_atto option:selected").text() ? $("#Ti_atto option:selected").text() : '';
-            $("#Ti_atto_out").html(tiAttoOut);
+            $("#Ti_atto_out").text(tiAttoOut);
         }
     });
 
@@ -116,7 +116,7 @@ function initWizardStep1UpdateMode() {
     }).change(function () {
         if (nmAnnoOld !== $(this).val()) {
             settaFlagModificato();
-            $('#Anno_out').html($('#Anno').val());
+            $('#Anno_out').text($('#Anno').val());
             return true;
         }
 
@@ -145,15 +145,15 @@ function selezioneStrumentoUrbanistico(dropDown) {
         arrayValori.forEach(function (item, index) {
             dropDownTiFaseStrumento.append(new Option(item, item));
         });
-        $("#Nm_tipo_strumento_urbanistico_out").html(appo);
+        $("#Nm_tipo_strumento_urbanistico_out").text(appo);
         $("#Nm_tipo_strumento_urbanistico_out_hidden").val(appo);
         var tiFaseStrumento = $("#Ti_fase_strumento").val();
-        $("#Ti_fase_strumento_out").html(tiFaseStrumento);
+        $("#Ti_fase_strumento_out").text(tiFaseStrumento);
         $("#Ti_fase_strumento_out_hidden").val(tiFaseStrumento);
-        $("#Cd_key_out").html('');
-        $("#Cd_key_out_hidden").html('');
-        $("#FaseCollegata1_fake").html('');
-        $("#FaseCollegata2_fake").html('');
+        $("#Cd_key_out").text('');
+        $("#Cd_key_out_hidden").text('');
+        $("#FaseCollegata1_fake").text('');
+        $("#FaseCollegata2_fake").text('');
         $('#FaseCollegata1, #FaseCollegata2').val('');
         pulisceCollegamenti();
     });
@@ -168,26 +168,26 @@ function pulisceCollegamenti() {
 
 function attivazioneCollegamentiPerFase() {
     let tiFaseStrumento = $("#Ti_fase_strumento").val();
-    $("#Ti_fase_strumento_out").html(tiFaseStrumento);
+    $("#Ti_fase_strumento_out").text(tiFaseStrumento);
     $("#Ti_fase_strumento_out_hidden").val(tiFaseStrumento);
     if (!tiFaseStrumento) {
         spegniCollegamenti(true);
     } else {
-        $("#FaseCollegata1_fake").html('');
-        $("#FaseCollegata2_fake").html('');
+        $("#FaseCollegata1_fake").text('');
+        $("#FaseCollegata2_fake").text('');
         $('#FaseCollegata1, #FaseCollegata2').val('');
 
         let fasi = $("#Ti_fase_strumento").find('option').filter((index, element) =>
             $(element).val() != "" && $(element).val() != tiFaseStrumento
         );
         if (fasi[0]) {
-            $("#FaseCollegata1_fake").html($(fasi[0]).val());
+            $("#FaseCollegata1_fake").text($(fasi[0]).val());
             $("#FaseCollegata1").val($(fasi[0]).val());
 
             getAnniForFaseCollegata($(fasi[0]).val(), "#AnnoCollegato1");
         }
         if (fasi[1]) {
-            $("#FaseCollegata2_fake").html($(fasi[1]).val());
+            $("#FaseCollegata2_fake").text($(fasi[1]).val());
             $("#FaseCollegata2").val($(fasi[1]).val());
 
             getAnniForFaseCollegata($(fasi[1]).val(), "#AnnoCollegato2");
@@ -205,21 +205,21 @@ function attivazioneCollegamentiPerFaseModifica() {
     } else {
         let faseCollegata1 = $("#FaseCollegata1").val();
         let faseCollegata2 = $("#FaseCollegata2").val();
-        $("#FaseCollegata1_fake").html(faseCollegata1);
-        $("#FaseCollegata2_fake").html(faseCollegata2);
+        $("#FaseCollegata1_fake").text(faseCollegata1);
+        $("#FaseCollegata2_fake").text(faseCollegata2);
         let fasi = $("#Ti_fase_strumento").find('option').filter((index, element) => !['', fase, faseCollegata1, faseCollegata2].includes($(element).val()));
         if (fasi.length === 1) {
             if (!faseCollegata1) {
-                $("#FaseCollegata1_fake").html($(fasi[0]).val());
+                $("#FaseCollegata1_fake").text($(fasi[0]).val());
                 $("#FaseCollegata1").val($(fasi[0]).val());
             } else {
-                $("#FaseCollegata2_fake").html($(fasi[0]).val());
+                $("#FaseCollegata2_fake").text($(fasi[0]).val());
                 $("#FaseCollegata2").val($(fasi[0]).val());
             }
         } else if (fasi.length === 2) {
-            $("#FaseCollegata1_fake").html($(fasi[0]).val());
+            $("#FaseCollegata1_fake").text($(fasi[0]).val());
             $("#FaseCollegata1").val($(fasi[0]).val());
-            $("#FaseCollegata2_fake").html($(fasi[1]).val());
+            $("#FaseCollegata2_fake").text($(fasi[1]).val());
             $("#FaseCollegata2").val($(fasi[1]).val());
         }
 

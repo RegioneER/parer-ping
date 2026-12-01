@@ -25,12 +25,13 @@ import java.util.Set;
 import java.util.stream.Collectors;
 
 import javax.ejb.*;
-import javax.persistence.Query;
-import javax.persistence.TemporalType;
-import javax.persistence.TypedQuery;
+import javax.persistence.*;
 
+import it.eng.paginator.helper.LazyListHelper;
 import it.eng.sacerasi.entity.*;
+import it.eng.sacerasi.entity.dto.LogVpLisIniSchedJobDTO;
 import it.eng.sacerasi.web.util.Constants.ComboFlagPrioVersType;
+import it.eng.spagoLite.db.base.table.AbstractBaseTable;
 import org.apache.commons.lang3.StringUtils;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -125,9 +126,11 @@ import it.eng.spagoLite.db.base.table.BaseTable;
 @Stateless(mappedName = "MonitoraggioHelper")
 @LocalBean
 public class MonitoraggioHelper extends GenericHelper {
-
     Logger log = LoggerFactory.getLogger(MonitoraggioHelper.class);
     StringReader tmpReader;
+
+    @EJB(mappedName = "java:app/paginator/LazyListHelper")
+    private LazyListHelper lazyListHelper;
 
     private static final String CD_KEY_OBJECT = "cdKeyObject";
 
@@ -787,7 +790,7 @@ public class MonitoraggioHelper extends GenericHelper {
      * @return entity bean {@link MonVLisSchedJobTableBean}
      * @throws EMFError errore generico
      */
-    public MonVLisSchedJobTableBean getMonVLisSchedJobViewBean(FiltriJobSchedulati filtriJS,
+    public AbstractBaseTable<?> getMonVLisSchedJobViewBean(FiltriJobSchedulati filtriJS,
             Date[] dateValidate) throws EMFError {
         return getMonVLisSchedJobViewBean(dateValidate, filtriJS.getNm_job().parse());
     }
@@ -800,58 +803,40 @@ public class MonitoraggioHelper extends GenericHelper {
      * @param nomeJob      nome del job
      * @return {@link MonVLisSchedJobTableBean} table bean per la UI
      */
-    public MonVLisSchedJobTableBean getMonVLisSchedJobViewBean(Date[] dateValidate,
+    public BaseTable getMonVLisSchedJobViewBean(Date[] dateValidate,
             String nomeJob) {
         String whereWord = "WHERE ";
-        StringBuilder queryStr = new StringBuilder("SELECT u FROM MonVLisSchedJob u ");
-        // Inserimento nella query del filtro nome job
-        if (nomeJob != null) {
-            queryStr.append(whereWord).append("u.nmJob = :nmJob ");
-            whereWord = "AND ";
-        }
+        StringBuilder queryStr = new StringBuilder(
+                "SELECT u.* FROM TABLE(Log_Vp_Lis_Ini_Sched_Job(:nmJob)) u ");
+
         Date dataOrarioDa = (dateValidate != null ? dateValidate[0] : null);
         Date dataOrarioA = (dateValidate != null ? dateValidate[1] : null);
-        // Inserimento nella query del filtro data giÃ  impostato con data e ora
+        // Inserimento nella query del filtro data già impostato con data e ora
         if ((dataOrarioDa != null) && (dataOrarioA != null)) {
-            queryStr.append(whereWord).append("(u.dtRegLogJobIni between :datada AND :dataa) ");
+            queryStr.append(whereWord).append("(u.dt_Reg_Log_Job_Ini between :datada AND :dataa) ");
         }
-        queryStr.append("ORDER BY u.dtRegLogJobIni DESC ");
-        Query query = getEntityManager().createQuery(queryStr.toString());
+        queryStr.append("ORDER BY u.dt_Reg_Log_Job_Ini DESC ");
+
+        Query query = entityManager.createNativeQuery(queryStr.toString());
         if (nomeJob != null) {
             if (nomeJob.equals("ALLINEAMENTO_LOG")) {
                 nomeJob = "ALLINEAMENTO_LOG_SACER_PREINGEST";
             } else if (nomeJob.equals("INIZIALIZZAZIONE_LOG")) {
                 nomeJob = "INIZIALIZZAZIONE_LOG_SACER_PREINGEST";
             }
-
-            query.setParameter("nmJob", nomeJob);
         }
+
+        query.setParameter("nmJob", nomeJob);
+
         if (dataOrarioDa != null && dataOrarioA != null) {
             query.setParameter("datada", dataOrarioDa, TemporalType.TIMESTAMP);
             query.setParameter("dataa", dataOrarioA, TemporalType.TIMESTAMP);
         }
 
         // eseguo la query e metto i risulati in una lista
-        List<MonVLisSchedJob> listaSched = query.getResultList();
-        MonVLisSchedJobTableBean schedTableBean = new MonVLisSchedJobTableBean();
-        try {
-            if (listaSched != null && !listaSched.isEmpty()) {
-                schedTableBean = (MonVLisSchedJobTableBean) Transform
-                        .entities2TableBean(listaSched);
-            }
-        } catch (Exception e) {
-            log.error(e.getMessage(), e);
-        }
-        // Creo un nuovo campo concatenandone altri giÃ  esistenti
-        for (int i = 0; i < schedTableBean.size(); i++) {
-            MonVLisSchedJobRowBean row = schedTableBean.getRow(i);
-            if (row.getDtRegLogJobFine() != null) {
-                String durata = row.getDurataGg() + "-" + row.getDurataOre() + ":"
-                        + row.getDurataMin() + ":" + row.getDurataSec();
-                row.setString("durata", durata);
-            }
-        }
-        return schedTableBean;
+        return lazyListHelper.getTableBeanForNativeQuery(query,
+                this::resultListDTOToLogVpLisIniSchedJobRowBeans, "u.ID_LOG_JOB",
+                "LogVpLisIniSchedJobDTOMapping");
     }
 
     /**
@@ -2684,5 +2669,48 @@ public class MonitoraggioHelper extends GenericHelper {
         Query query = getEntityManager().createQuery(queryStr);
         query.setParameter("idObject", idObject);
         return query.getResultList();
+    }
+
+    /*
+     * Metodo per convertire la lista dei DTO estratti dalla macro/vista in una struttura generica
+     * BaseTable / BaseRow
+     */
+    private BaseTable resultListDTOToLogVpLisIniSchedJobRowBeans(
+            List<LogVpLisIniSchedJobDTO> listaLogJob) {
+
+        BaseTable tableBean = new BaseTable();
+
+        try {
+            if (listaLogJob != null && !listaLogJob.isEmpty()) {
+                for (LogVpLisIniSchedJobDTO dto : listaLogJob) {
+                    BaseRow rb = new BaseRow();
+
+                    // Impostazione campi base tramite setter generici
+                    rb.setBigDecimal("id_log_job", dto.getIdLogJob());
+                    rb.setString("nm_job", dto.getNmJob());
+                    rb.setString("durata", dto.getDurata());
+                    rb.setString("dl_msg_err", dto.getDlMsgErr());
+
+                    // Gestione conversione Date -> Timestamp con setter generico per i tipi
+                    // Date/Timestamp
+                    rb.setTimestamp("dt_reg_log_job_ini",
+                            dto.getDtRegLogJobIni() != null
+                                    ? new java.sql.Timestamp(dto.getDtRegLogJobIni().getTime())
+                                    : null);
+
+                    rb.setTimestamp("dt_reg_log_job_fine",
+                            dto.getDtRegLogJobFine() != null
+                                    ? new java.sql.Timestamp(dto.getDtRegLogJobFine().getTime())
+                                    : null);
+
+                    // Aggiunge la riga generica alla tabella generica
+                    tableBean.add(rb);
+                }
+            }
+        } catch (Exception e) {
+            log.error(e.getMessage(), e);
+        }
+
+        return tableBean;
     }
 }

@@ -40,7 +40,7 @@
             <slf:messageBox />
             <sl:newLine skipLine="true"/>
             <sl:contentTitle title="CAMBIO PASSWORD"/>
-            <form method="post" action="./Login.html"  >
+            <form method="post" action="./Login.html" autocomplete="off" >
 
                 <c:choose>
                     <c:when test="${sessionScope.scaduto != null}">
@@ -72,17 +72,17 @@
 
                                     <!--vecchia password-->
                                     <label class="slLabel w40" for="txtUsername">Vecchia password:&nbsp;</label>
-                                    <input class="slText w40" name="oldpass" type="password" accesskey="U" id="oldpass"/>
+                                    <input class="slText w40" name="oldpass" type="password" accesskey="U" id="oldpass" autocomplete="current-password"/>
 
                                     <div class="newLine skipLine"></div>
                                     <!-- nuova password-->
                                     <label class="slLabel w40" for="txtOldPassword" accesskey="P" >Nuova password:&nbsp;</label>
-                                    <input class="slText w40" name="newpass" type="password" id="newpass"/>
+                                    <input class="slText w40" name="newpass" type="password" id="newpass" autocomplete="new-password"/>
 
                                     <div class="newLine skipLine"></div>
                                     <!-- conferma nuova password-->
                                     <label class="slLabel w40" for="txtOldPassword" accesskey="C" >Conferma nuova password:&nbsp;</label>
-                                    <input class="slText w40" name="confnewpass" type="password" id="newpass2"/>
+                                    <input class="slText w40" name="confnewpass" type="password" id="newpass2" autocomplete="new-password"/>
 
                                     <div class="newLine skipLine"></div>
 
@@ -109,7 +109,7 @@
                             <li>
                                 scegliere la password in modo che non sia collegata alla propria vita privata
                                 (per es. il nome o il cognome di familiari, la targa dell'auto, la data di
-                                nascita, la citt&agrave;  di residenza, ecc);
+                                nascita, la citt&agrave;ï¿½ di residenza, ecc);
                             </li>
                             <li>
                                 non scegliere come password parole comuni riportate in un vocabolario

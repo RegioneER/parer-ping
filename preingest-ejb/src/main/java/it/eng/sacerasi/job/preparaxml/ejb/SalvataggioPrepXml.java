@@ -29,23 +29,24 @@ import it.eng.sacerasi.entity.PigXmlSacerFascicolo;
 import it.eng.sacerasi.entity.PigXmlSacerFascicoloSes;
 import it.eng.sacerasi.entity.PigXmlSacerUnitaDoc;
 import it.eng.sacerasi.entity.PigXmlSacerUnitaDocSes;
+import it.eng.sacerasi.exception.ParerInternalError;
+import it.eng.sacerasi.job.coda.ejb.PayloadManagerEjb;
 import it.eng.sacerasi.job.preparaxml.dto.FascicoloDocObject;
 import it.eng.sacerasi.job.preparaxml.dto.OggettoInCoda;
 import it.eng.sacerasi.job.preparaxml.dto.UnitaDocObject;
+import org.xadisk.filesystem.exceptions.*;
 
 import java.math.BigDecimal;
 import java.util.ArrayList;
 import java.util.Calendar;
 import java.util.Date;
 import java.util.List;
-import javax.ejb.LocalBean;
-import javax.ejb.Stateless;
-import javax.ejb.TransactionAttribute;
-import javax.ejb.TransactionAttributeType;
+import javax.ejb.*;
 import javax.interceptor.Interceptors;
 import javax.persistence.EntityManager;
 import javax.persistence.PersistenceContext;
 import javax.persistence.Query;
+import javax.resource.ResourceException;
 
 /**
  * @author Fioravanti_F
@@ -59,8 +60,11 @@ public class SalvataggioPrepXml {
     @PersistenceContext(unitName = "SacerAsiJPA")
     private EntityManager entityManager;
 
+    @EJB
+    private PayloadManagerEjb payloadManagerHelper;
+
     @TransactionAttribute(TransactionAttributeType.REQUIRED)
-    public void salvaTutto(OggettoInCoda oggetto) {
+    public void salvaTutto(OggettoInCoda oggetto) throws ParerInternalError {
         PigTipoObject pTipoObj;
 
         PigObject tmpPigObject = entityManager.find(PigObject.class,
@@ -71,15 +75,22 @@ public class SalvataggioPrepXml {
         Constants.TipoContenutoTipoOggetto tipoContenutoTipoObject = Constants.TipoContenutoTipoOggetto
                 .valueOf(pTipoObj.getTiContenuto());
 
-        if (tipoContenutoTipoObject.equals(Constants.TipoContenutoTipoOggetto.FASCICOLO)) {
-            salvaFascicoli(oggetto, tmpPigObject);
-        } else if (tipoContenutoTipoObject.equals(Constants.TipoContenutoTipoOggetto.UD)) {
-            salvaUnitaDocumentarie(oggetto, tmpPigObject);
+        try {
+            if (tipoContenutoTipoObject.equals(Constants.TipoContenutoTipoOggetto.FASCICOLO)) {
+                salvaFascicoli(oggetto, tmpPigObject);
+            } else if (tipoContenutoTipoObject.equals(Constants.TipoContenutoTipoOggetto.UD)) {
+                salvaUnitaDocumentarie(oggetto, tmpPigObject);
+            }
+        } catch (Exception e) {
+            throw new ParerInternalError("Errore durante il salvataggio degli xml generati.", e);
         }
     }
 
     // MEV 32983
-    private void salvaFascicoli(OggettoInCoda oggetto, PigObject pigObject) {
+    private void salvaFascicoli(OggettoInCoda oggetto, PigObject pigObject)
+            throws LockingFailedException, NoTransactionAssociatedException,
+            DirectoryNotEmptyException, ResourceException, FileUnderUseException,
+            InsufficientPermissionOnFileException {
         PigFascicoloObject tmpPigFascicoloObject;
         PigXmlSacerFascicolo tmpXmlSacerFascicolo;
 
@@ -219,6 +230,12 @@ public class SalvataggioPrepXml {
             tmpSessioneIngest.setDtChiusura(now);
             tmpSessioneIngest.setTiStato(Constants.StatoSessioneIngest.CHIUSO_OK.name());
             pigObject.setTiStatoObject(Constants.StatoOggetto.CHIUSO_OK.name());
+            // Se esiste un oggetto 'padre', definisce il suo stato
+            if (pigObject.getPigObjectPadre() != null) {
+                // MEV#14100 metodo definisciStatoOggettoPadre()
+                payloadManagerHelper.definisciStatoOggettoPadre(
+                        pigObject.getPigObjectPadre().getIdObject());
+            }
         }
 
         PigStatoSessioneIngest pigStatoSessione = new PigStatoSessioneIngest();
@@ -234,7 +251,10 @@ public class SalvataggioPrepXml {
         entityManager.flush();
     }
 
-    private void salvaUnitaDocumentarie(OggettoInCoda oggetto, PigObject pigObject) {
+    private void salvaUnitaDocumentarie(OggettoInCoda oggetto, PigObject pigObject)
+            throws LockingFailedException, NoTransactionAssociatedException,
+            DirectoryNotEmptyException, ResourceException, FileUnderUseException,
+            InsufficientPermissionOnFileException {
         PigContUnitaDocSacer tmpContUnitaDocSacer;
         PigSessioneIngest tmpSessioneIngest;
         List<PigUnitaDocObject> lstObjects;
@@ -434,6 +454,12 @@ public class SalvataggioPrepXml {
             tmpSessioneIngest.setDtChiusura(now);
             tmpSessioneIngest.setTiStato(Constants.StatoSessioneIngest.CHIUSO_OK.name());
             pigObject.setTiStatoObject(Constants.StatoOggetto.CHIUSO_OK.name());
+            // Se esiste un oggetto 'padre', definisce il suo stato
+            if (pigObject.getPigObjectPadre() != null) {
+                // MEV#14100 metodo definisciStatoOggettoPadre()
+                payloadManagerHelper.definisciStatoOggettoPadre(
+                        pigObject.getPigObjectPadre().getIdObject());
+            }
         }
 
         PigStatoSessioneIngest pigStatoSessione = new PigStatoSessioneIngest();

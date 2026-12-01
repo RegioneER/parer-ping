@@ -33,7 +33,7 @@
         <div id="loginPage" class="center">
             <img src="<c:url value='/img/logo_sacer.png' />" alt="Sacer" class="logoImg" />
 
-                 <form  method="post" action="<c:url value="./Login.html"/>"  >
+                 <form  method="post" action="<c:url value="./Login.html"/>" autocomplete="off" >
                  <div class="newLine skipLine"></div>
 
                 <fieldset>
@@ -50,12 +50,12 @@
 
                         <!--username-->
                         <label class=" w40" for="txtUsername">Username:&nbsp;</label>
-                        <input name="username" class=" w40" type="text" accesskey="U" id="txtUsername"/>
+                        <input name="username" class=" w40" type="text" accesskey="U" id="txtUsername" autocomplete="username"/>
 
                         <div class="newLine skipLine"></div>
                         <!-- vecchia password-->
                         <label class=" w40" for="txtOldPassword" accesskey="P" >Password:&nbsp;</label>
-                        <input name="password" class=" w40" type="password" id="txtOldPassword"/>
+                        <input name="password" class=" w40" type="password" id="txtOldPassword" autocomplete="current-password"/>
                         <div class="newLine skipLine"></div>                   
                     </div>  
                     <div class="newLine skipLine"></div>

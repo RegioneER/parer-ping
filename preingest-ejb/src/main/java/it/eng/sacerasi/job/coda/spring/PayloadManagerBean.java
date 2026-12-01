@@ -483,22 +483,7 @@ public class PayloadManagerBean {
                             // a partire dal
                             // parametro "ROOT_FTP"
                             // MAC#15470
-                            if (oggettoPadre.getTiGestOggettiFigli() != null
-                                    && oggettoPadre.getTiGestOggettiFigli().equals(
-                                            Constants.TipoGestioneOggettiFigli.AUTOMATICA.name())) {
-                                for (PigObjectTrasf objectFiglio : oggettoPadre
-                                        .getPigObjectTrasfs()) {
-                                    try {
-                                        deleteDir("", rootDirTrasf,
-                                                objectFiglio.getPigVer().getDsPathTrasf(),
-                                                objectFiglio.getDsPath());
-                                    } catch (InterruptedException e) {
-                                        log.error(THREAD_INTERROTTO_CANCELLAZIONE,
-                                                e.getMessage());
-                                        Thread.currentThread().interrupt();
-                                    }
-                                }
-                            }
+                            deletePigObjectTrasf(oggettoPadre);
                             /*
                              * Punto 5) evo#17165 5. se esiste un PIG_STRUMENTI_URBANISTICI avente
                              * cd_key = oggettoPadre.cd_key_object ed il campo ti_stato di
@@ -561,22 +546,7 @@ public class PayloadManagerBean {
                             // a partire dal
                             // parametro "ROOT_FTP"
                             // MAC#15470
-                            if (oggettoPadre.getTiGestOggettiFigli() != null
-                                    && oggettoPadre.getTiGestOggettiFigli().equals(
-                                            Constants.TipoGestioneOggettiFigli.AUTOMATICA.name())) {
-                                for (PigObjectTrasf objectFiglio : oggettoPadre
-                                        .getPigObjectTrasfs()) {
-                                    try {
-                                        deleteDir("", rootDirTrasf,
-                                                objectFiglio.getPigVer().getDsPathTrasf(),
-                                                objectFiglio.getDsPath());
-                                    } catch (InterruptedException e) {
-                                        log.error(THREAD_INTERROTTO_CANCELLAZIONE,
-                                                e.getMessage());
-                                        Thread.currentThread().interrupt();
-                                    }
-                                }
-                            }
+                            deletePigObjectTrasf(oggettoPadre);
                             // Punto 6) Elimina la cartella dell'oggetto padre
                             // deleteDir("", rootDir, oggettoPadre.getPigVer().getDsPathInputFtp(),
                             // Punto ii)
@@ -601,22 +571,7 @@ public class PayloadManagerBean {
                             // a partire dal
                             // parametro "ROOT_FTP"
                             // MAC#15470
-                            if (oggettoPadre.getTiGestOggettiFigli() != null
-                                    && oggettoPadre.getTiGestOggettiFigli().equals(
-                                            Constants.TipoGestioneOggettiFigli.AUTOMATICA.name())) {
-                                for (PigObjectTrasf objectFiglio : oggettoPadre
-                                        .getPigObjectTrasfs()) {
-                                    try {
-                                        deleteDir("", rootDirTrasf,
-                                                objectFiglio.getPigVer().getDsPathTrasf(),
-                                                objectFiglio.getDsPath());
-                                    } catch (InterruptedException e) {
-                                        log.error(THREAD_INTERROTTO_CANCELLAZIONE,
-                                                e.getMessage());
-                                        Thread.currentThread().interrupt();
-                                    }
-                                }
-                            }
+                            deletePigObjectTrasf(oggettoPadre);
                             // Punto 7) Elimina la cartella dell'oggetto padre
                             // deleteDir("", rootDir, oggettoPadre.getPigVer().getDsPathInputFtp(),
                         }
@@ -625,6 +580,27 @@ public class PayloadManagerBean {
                     log.debug(
                             "Il calcolo dello stato dell'oggetto padre [{}] ha determinato uno stato NULLO",
                             idOggettoPadre);
+                }
+            }
+        }
+    }
+
+    // MAC 40902
+    public void deletePigObjectTrasf(PigObject oggettoPadre) throws LockingFailedException,
+            NoTransactionAssociatedException, DirectoryNotEmptyException, ResourceException,
+            FileUnderUseException, InsufficientPermissionOnFileException {
+        String rootDirTrasf = commonDb.getRootTrasfParam();
+        if (oggettoPadre.getTiGestOggettiFigli() != null
+                && oggettoPadre.getTiGestOggettiFigli().equals(
+                        Constants.TipoGestioneOggettiFigli.AUTOMATICA.name())) {
+            for (PigObjectTrasf objectFiglio : oggettoPadre.getPigObjectTrasfs()) {
+                try {
+                    deleteDir("", rootDirTrasf,
+                            objectFiglio.getPigVer().getDsPathTrasf(),
+                            objectFiglio.getDsPath());
+                } catch (InterruptedException e) {
+                    log.error(THREAD_INTERROTTO_CANCELLAZIONE, e.getMessage());
+                    Thread.currentThread().interrupt();
                 }
             }
         }

@@ -32,12 +32,12 @@
             <slf:fieldSet borderHidden="false">
                 <label class="slLabel wlbl" for="Cd_psw_vers">Password versatore</label>
                 <div class="containerLeft w2ctr">
-                    <input id="Cd_psw_vers" class="slText w60" type="password" value="" name="Cd_psw_vers" />
+                    <input id="Cd_psw_vers" class="slText w60" type="password" value="" name="Cd_psw_vers" autocomplete="new-password" />
                 </div>
                 <sl:newLine skipLine="true"/>
                 <label class="slLabel wlbl" for="Cd_psw_vers_repeated">Conferma password</label>
                 <div class="containerLeft w2ctr">
-                    <input id="Cd_psw_vers_repeated" class="slText w60" type="password" value="" name="Cd_psw_vers_repeated" />
+                    <input id="Cd_psw_vers_repeated" class="slText w60" type="password" value="" name="Cd_psw_vers_repeated" autocomplete="new-password" />
                 </div>
             </slf:fieldSet>
             <sl:newLine skipLine="true" />
@@ -49,12 +49,12 @@
             <slf:fieldSet borderHidden="false">
                 <label class="slLabel wlbl" for="Cd_psw_sacer">Password sacer</label>
                 <div class="containerLeft w2ctr">
-                    <input id="Cd_psw_sacer" class="slText w60" type="password" value="" name="Cd_psw_sacer" />
+                    <input id="Cd_psw_sacer" class="slText w60" type="password" value="" name="Cd_psw_sacer" autocomplete="new-password" />
                 </div>
                 <sl:newLine skipLine="true"/>
                 <label class="slLabel wlbl" for="Cd_psw_sacer_repeated">Conferma password</label>
                 <div class="containerLeft w2ctr">
-                    <input id="Cd_psw_sacer_repeated" class="slText w60" type="password" value="" name="Cd_psw_sacer_repeated" />
+                    <input id="Cd_psw_sacer_repeated" class="slText w60" type="password" value="" name="Cd_psw_sacer_repeated" autocomplete="new-password" />
                 </div>
             </slf:fieldSet>
             <sl:newLine skipLine="true" />

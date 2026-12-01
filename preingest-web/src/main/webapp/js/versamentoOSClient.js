@@ -20,7 +20,7 @@ VersamentoOSClient.init = function (extensions_filters) {
                 $('input[name="operation__versaOggettoObjectStorage"]').click(function () {
                     $('input[name="File_to_upload_Object_Storage"]').parent().hide();
 
-                    //prima di far partire l'upload mostrimao la barra di avanzamento
+                    //prima di far partire l'upload mostriamo la barra di avanzamento
                     $('#os_upload_progress').progressbar({max: 100, value: 0});
                     $('#os_upload_progress').parent().parent().show();
                     $('#os_upload_progress').html('0%');
@@ -36,7 +36,9 @@ VersamentoOSClient.init = function (extensions_filters) {
                 });
             },
             Error: function (up, err) {
-                VersamentoOSClient.showErrorMessage(err);
+                up.stop();
+                var esito = jQuery.parseJSON(err.response);
+                VersamentoOSClient.showErrorMessage(esito.result);
                 VersamentoOSClient.showObjectStorageUpload();
             },
             FilesAdded: function (up, files) {
@@ -50,7 +52,6 @@ VersamentoOSClient.init = function (extensions_filters) {
             },
             /* MEV#39397 - Aggiornamento Plugin JS Plupload */
             BeforeUpload: function (up, file) {
-/*            UploadFile: function (up, file) { */
                 let cd_vers_gen = $('input[name="Cd_vers_gen"]') ? $('input[name="Cd_vers_gen"]').val() : null;
                 let ti_gest_oggetti_figli = $('select[name="Ti_gest_oggetti_figli"]') ? $('select[name="Ti_gest_oggetti_figli"]').val() : null;
                 let xml_to_upload_string = $('#Xml_to_upload_string') ? $('#Xml_to_upload_string').val() : null;

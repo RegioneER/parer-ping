@@ -34,6 +34,7 @@ import org.slf4j.LoggerFactory;
 import it.eng.sacerasi.job.coda.dto.InfoCoda;
 import it.eng.sacerasi.job.coda.dto.InfoCodaExt;
 import it.eng.sacerasi.test.MonitorCoda;
+import it.eng.sacerasi.test.MonitorOutbox;
 import it.eng.sacerasi.web.util.Constants;
 import it.eng.sacerasi.ws.rest.monitoraggio.dto.rmonitor.MonitorAltro;
 import it.eng.sacerasi.ws.util.Costanti;
@@ -47,8 +48,11 @@ import it.eng.sacerasi.ws.util.Costanti;
 public class AltriStatusMonitor {
 
     private enum MonitorAltri {
-        STATO_CONNESSIONE_ORCL, PRESENZA_ERRORI_CODA_JMS
+        STATO_CONNESSIONE_ORCL, PRESENZA_ERRORI_CODA_JMS, PRESENZA_RECORD_OUTBOX_STUCK,
+        JOB_CLEANUP_OUTBOX_STATO
     }
+
+    private static final String JOB_CLEANUP_OUTBOX_EVENT = MonitorOutbox.JOB_CLEANUP_OUTBOX_EVENT;
 
     private enum MonitorSondeGenEsiti {
         OK, ERROR, WARNING
@@ -64,6 +68,8 @@ public class AltriStatusMonitor {
     ControlliMonitor controlliMonitor;
     @EJB
     MonitorCoda monitorCoda;
+    @EJB
+    MonitorOutbox monitorOutbox;
 
     public void calcolaStatoDatabase(List<MonitorAltro> listaMon) {
         MonitorAltro tmpAltro = new MonitorAltro();
@@ -88,6 +94,60 @@ public class AltriStatusMonitor {
         } catch (JMSException e) {
             log.error("Errore nel recupero delle informazioni della DMQ", e);
             throw new RuntimeException("Errore nel recupero delle informazioni della DMQ");
+        }
+        listaMon.add(tmpAltro);
+    }
+
+    public void calcolaPresenzaRecordOutboxStuck(List<MonitorAltro> listaMon) {
+        MonitorAltro tmpAltro = new MonitorAltro();
+        tmpAltro.setNome(MonitorAltri.PRESENZA_RECORD_OUTBOX_STUCK.name());
+        int minuti = monitorOutbox.getSogliaStuckMinuti();
+        try {
+            long stuck = monitorOutbox.contaEventiStuck(minuti);
+            if (stuck > 0) {
+                String msg = MonitorSondeGenEsiti.ERROR.name() + "| rilevati " + stuck
+                        + " eventi in PIG_OUTBOX_EVENT non elaborati da più di " + minuti
+                        + " minuti";
+                tmpAltro.setStato(msg);
+                log.error(msg);
+            } else {
+                tmpAltro.setStato(MonitorSondeGenEsiti.OK.name());
+            }
+        } catch (Exception e) {
+            log.error("Errore nel controllo dei record stuck in PIG_OUTBOX_EVENT", e);
+            tmpAltro.setStato(MonitorSondeGenEsiti.ERROR.name()
+                    + "| impossibile verificare i record in PIG_OUTBOX_EVENT");
+        }
+        listaMon.add(tmpAltro);
+    }
+
+    public void calcolaStatoJobCleanupOutbox(List<MonitorAltro> listaMon) {
+        MonitorAltro tmpAltro = new MonitorAltro();
+        tmpAltro.setNome(MonitorAltri.JOB_CLEANUP_OUTBOX_STATO.name());
+        try {
+            Object[] job = monitorOutbox.leggiStatoJob(JOB_CLEANUP_OUTBOX_EVENT);
+            if (job == null) {
+                String msg = MonitorSondeGenEsiti.ERROR.name() + "| job " + JOB_CLEANUP_OUTBOX_EVENT
+                        + " non trovato";
+                tmpAltro.setStato(msg);
+                log.error(msg);
+            } else {
+                String enabled = String.valueOf(job[0]);
+                long failures = job[1] == null ? 0L : ((Number) job[1]).longValue();
+                if ("TRUE".equalsIgnoreCase(enabled) && failures == 0) {
+                    tmpAltro.setStato(MonitorSondeGenEsiti.OK.name());
+                } else {
+                    String msg = MonitorSondeGenEsiti.ERROR.name() + "| job "
+                            + JOB_CLEANUP_OUTBOX_EVENT + ": enabled=" + enabled + ", failures="
+                            + failures + ", state=" + job[2];
+                    tmpAltro.setStato(msg);
+                    log.error(msg);
+                }
+            }
+        } catch (Exception e) {
+            log.error("Errore nel controllo dello stato del job " + JOB_CLEANUP_OUTBOX_EVENT, e);
+            tmpAltro.setStato(MonitorSondeGenEsiti.ERROR.name()
+                    + "| impossibile verificare lo stato del job " + JOB_CLEANUP_OUTBOX_EVENT);
         }
         listaMon.add(tmpAltro);
     }

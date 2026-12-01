@@ -29,7 +29,7 @@
                         rigaNuova+='</TD>' +
                                 '<TD id="tipo_' + numero + '">'+nomeTipoDoc+'</TD>';
                         // COLONNA PULSANTE AZIONE
-                        // Se stato == DA_VERIFICARE non appare nessun pulsante sul file, l'utente non può modificare nulla
+                        // Se stato == DA_VERIFICARE non appare nessun pulsante sul file, l'utente non puï¿½ modificare nulla
                         if (statoSisma==='DA_VERIFICARE') {
                            contenutoPulsanteAzione='&nbsp;';
                         } else if (statoSisma==='BOZZA') {
@@ -71,7 +71,7 @@
                         rigaNuova+='</DIV></TD><TD id="stato_' + numero + '">';
                         if (giaInserito) {
                             if (flEsitoVerifica) {
-                                // Dovrebbe mettere Completata ok ma se c'è il dato della verifica agenzia stampa quello!
+                                // Dovrebbe mettere Completata ok ma se c'ï¿½ il dato della verifica agenzia stampa quello!
                                 if (verificaAgenzia==='0') {
                                     rigaNuova+='Da rivedere';
                                 } else if (verificaAgenzia==='1') {
@@ -109,7 +109,7 @@
                         if (parerUploader[numero] == null) {
                             $('#' + bodyTable).append('<TR id="riga_' + numero + '" >' + rigaNuova + '</TR>');
                             
-                            // Attiva la progress bar e se non è caricato lo mette allo 0% altrimenti lo lascia di default al 100%
+                            // Attiva la progress bar e se non ï¿½ caricato lo mette allo 0% altrimenti lo lascia di default al 100%
                             $('#avanz_'+ numero ).progressbar();
                             // Se tolgo questo controllo da qui la barra mi rimane azzurra all'inizio della form
                             if (!giaInserito) {
@@ -129,7 +129,7 @@
                                         if (object.codice==0) {
                                             inizializzaRiga(numero, bodyTable, nmTipoDocumento, '', false, null, null, null, verificaAgenzia); 
                                             determinaNavigabilita();
-                                            // Spegne la navigazione perché bisogna che subito l'utente ricarichi un nuovo file!
+                                            // Spegne la navigazione perchï¿½ bisogna che subito l'utente ricarichi un nuovo file!
                                             if (statoSisma==='DA_RIVEDERE') {
                                                 abilitaPulsantiNavigazione(false);
                                             }
@@ -229,6 +229,8 @@
                                     Error: function (up, err) {
                                         if (err.code==-601) {
                                             alert(errori['PING-ERRSISMA11']);
+                                        } else if (err.code==-602 && err.message == "Errore file duplicato.") {
+                                            // ignoro l'errore perchÃ© il file duplicato viene gestito in FilesAdded
                                         } else {
                                             if (errori!=null) {
                                                 alert(errori['PING-ERRSISMA13']);
@@ -241,7 +243,7 @@
                                             if (verificaFileGiaSelezionato(file.name)==true) {
                                                 alert(errori['PING-ERRSISMA09']);
                                             } else {
-                                                if ( (/[^a-z0-9\.\s\-\_\(\)]/gi.test(file.name)) ) {  // qualsiasi cosa di diverso da a-zA-Z0-9, dot, hypen, space, underscore and parenthesys non è permesso!
+                                                if ( (/[^a-z0-9\.\s\-\_\(\)]/gi.test(file.name)) ) {  // qualsiasi cosa di diverso da a-zA-Z0-9, dot, hypen, space, underscore and parenthesys non ï¿½ permesso!
                                                     alert(errori['PING-ERRSISMA08']);
                                                     up.splice();
                                                 } else if (file.name.length > 84) { // E nemmeno una lunghezza complessiva maggiore di 80 caratteri.
@@ -297,7 +299,7 @@
                         var uploadInProgress=false;
                         for(var t=0; t<parerUploader.length; t++) {
                             // Se un uploader sta caricando...
-                            // Testa la nullità perché nel caso di verifica agenzia non tutto l'array potrebbe essere carico
+                            // Testa la nullitï¿½ perchï¿½ nel caso di verifica agenzia non tutto l'array potrebbe essere carico
                             if (parerUploader[t]!=null && parerUploader[t].state==plupload.UPLOADING) {
                                 uploadInProgress=true;
                                 break;

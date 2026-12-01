@@ -1432,6 +1432,16 @@ public class TrasformazioniAction extends TrasformazioniAbstractAction {
             Date dtFine = getForm().getMonitoraggioServerTrasformazioniDetail().getDt_fine_trasf()
                     .parse();
 
+            // MAC 41141 - Aggiunta logica per considerare l'intera giornata di fine trasformazione
+            if (dtFine != null) {
+                Calendar cal = Calendar.getInstance();
+                cal.setTime(dtFine);
+                cal.add(Calendar.HOUR_OF_DAY, 23);
+                cal.add(Calendar.MINUTE, 59);
+                cal.add(Calendar.SECOND, 59);
+                dtFine = cal.getTime();
+            }
+
             EsitoStatusCodaTrasformazione statusCodaTrasformazioni = repositoryManager
                     .getStatusCodaTrasformazioni(urlIstanza,
                             idObject != null ? idObject.longValue() : null, cdTrasf, dtInizio,

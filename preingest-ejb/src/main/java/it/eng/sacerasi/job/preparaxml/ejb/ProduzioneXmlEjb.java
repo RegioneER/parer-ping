@@ -554,7 +554,8 @@ public class ProduzioneXmlEjb {
                     docCol.getChiaveCollegamento().setNumero(linkedDpiUd.getCdKeyUnitaDocSacer());
                     docCol.getChiaveCollegamento()
                             .setTipoRegistro(linkedDpiUd.getCdRegistroUnitaDocSacer());
-                    docCol.setDescrizioneCollegamento("Studio DICOM omologo (DCM hash coincidente, global hash diverso)");
+                    docCol.setDescrizioneCollegamento(
+                            "Studio DICOM omologo (DCM hash coincidente, global hash diverso)");
                     if (unitaDoc.getDocumentiCollegati() == null) {
                         unitaDoc.setDocumentiCollegati(new DocumentoCollegatoType());
                     }

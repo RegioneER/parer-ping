@@ -572,7 +572,9 @@ public class SismaAction extends SismaAbstractAction {
                 getForm().getFiltriSisma().setEditMode();
                 popolaFiltriRicercaSisma();
 
-                popolaListaSisma();
+                if (getForm().getFiltriSisma().postAndValidate(getRequest(), getMessageBox())) {
+                    popolaListaSisma();
+                }
 
                 // Popola i finanziamanti
                 getForm().getDatiGeneraliInput().setEditMode();
@@ -634,32 +636,30 @@ public class SismaAction extends SismaAbstractAction {
     }
 
     private void popolaListaSisma() throws EMFError {
-        if (getForm().getFiltriSisma().postAndValidate(getRequest(), getMessageBox())) {
+        RicercaSismaDTO ricercaSismaDTO = new RicercaSismaDTO(getForm().getFiltriSisma(),
+                isUtenteAgenzia());
 
-            RicercaSismaDTO ricercaSismaDTO = new RicercaSismaDTO(getForm().getFiltriSisma(),
-                    isUtenteAgenzia());
-
-            // POPOLA LA LISTA SISMA
-            BaseTableInterface<?> sismaTable;
-            if (isUtenteAgenzia()) {
-                // Mostra tutti i progetti in tutti gli stati tranne quelli in BOZZA
-                sismaTable = sismaEjb.findSismaTranne(ricercaSismaDTO, PigSisma.TiStato.BOZZA);
-                getForm().getSismaList().setHideDeleteButton(true);
-                getForm().getSismaList().setHideUpdateButton(true);
-                getForm().getSismaList().setHideInsertButton(true);
-                getForm().getSismaButtonList().setViewMode();
-            } else {
-                sismaTable = sismaEjb.findSismaByVers(ricercaSismaDTO,
-                        getVersatoreDellUtenteLoggato());
-                getForm().getSismaList().setHideDeleteButton(false);
-                getForm().getSismaList().setHideUpdateButton(false);
-                getForm().getSismaList().setHideInsertButton(false);
-                getForm().getSismaButtonList().setEditMode();
-            }
-            getForm().getSismaList().setTable(sismaTable);
-            getForm().getSismaList().getTable().first();
-            getForm().getSismaList().setStatus(Status.view);
+        // POPOLA LA LISTA SISMA
+        BaseTableInterface<?> sismaTable;
+        if (isUtenteAgenzia()) {
+            // Mostra tutti i progetti in tutti gli stati tranne quelli in BOZZA
+            sismaTable = sismaEjb.findSismaTranne(ricercaSismaDTO, PigSisma.TiStato.BOZZA);
+            getForm().getSismaList().setHideDeleteButton(true);
+            getForm().getSismaList().setHideUpdateButton(true);
+            getForm().getSismaList().setHideInsertButton(true);
+            getForm().getSismaButtonList().setViewMode();
+        } else {
+            sismaTable = sismaEjb.findSismaByVers(ricercaSismaDTO,
+                    getVersatoreDellUtenteLoggato());
+            getForm().getSismaList().setHideDeleteButton(false);
+            getForm().getSismaList().setHideUpdateButton(false);
+            getForm().getSismaList().setHideInsertButton(false);
+            getForm().getSismaButtonList().setEditMode();
         }
+        getForm().getSismaList().setTable(sismaTable);
+        getForm().getSismaList().getTable().first();
+        getForm().getSismaList().setStatus(Status.view);
+
     }
 
     private DatiAnagraficiDto inizializzaWizard(BigDecimal idVersatore, BigDecimal idSisma) {
@@ -1858,7 +1858,9 @@ public class SismaAction extends SismaAbstractAction {
 
     @Override
     public void ricercaSisma() throws EMFError {
-        popolaListaSisma();
+        if (getForm().getFiltriSisma().postAndValidate(getRequest(), getMessageBox())) {
+            popolaListaSisma();
+        }
 
         forwardToPublisher(Application.Publisher.SISMA);
     }

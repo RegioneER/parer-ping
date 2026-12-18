@@ -136,11 +136,19 @@ public class StrumentiUrbanisticiEjb {
             for (Object[] su : sus) {
                 PigStrumentiUrbanistici pigStrumentiUrbanistici = (PigStrumentiUrbanistici) su[0];
                 PigStrumUrbPianoStato pigStrumUrbPianoStato = (PigStrumUrbPianoStato) su[1];
+                // MAC 41355 - oltre a "s" e "p", la query seleziona esplicitamente come alias
+                // scalari
+                // (AS nmEnte, dtCreazione, cdKey, ...) tutte le colonne ordinabili della lista:
+                // il paginator lazy appende "ORDER BY <camelCase(colonna)>" alla query solo con
+                // il nome colonna, senza qualificarlo con l'alias dell'entità (s./p.); senza un
+                // alias scalare corrispondente nel select, Oracle risponde con ORA-00904.
+                // Gli alias da su[3] in poi servono solo a questo scopo e non vengono riletti qui.
+                String nmEnte = (String) su[2];
 
                 BaseRow riga = new BaseRow();
                 riga.setBigDecimal("id_strumenti_urbanistici",
                         new BigDecimal(pigStrumentiUrbanistici.getIdStrumentiUrbanistici()));
-                riga.setString("nm_ente", pigStrumentiUrbanistici.getPigVer().getNmVers());
+                riga.setString("nm_ente", nmEnte);
                 riga.setString("nm_tipo_strumento_urbanistico",
                         pigStrumUrbPianoStato.getNmTipoStrumentoUrbanistico());
                 riga.setString("ti_fase_strumento", pigStrumUrbPianoStato.getTiFaseStrumento());

@@ -136,7 +136,18 @@ public class SismaHelper extends GenericHelper {
 
     public Query findSismaByVersAndStates(RicercaSismaDTO rDTO, BigDecimal idVers,
             Set<TiStato> set) {
-        String queryStr = "SELECT s, s.pigVer , fin, prog, fase, atto, stato FROM PigSisma s "
+        // MAC 41355 - alias scalari (AS nmSa, dsTipoFinanziamento, ...) aggiunti per ogni colonna
+        // ordinabile di SismaList: il paginator lazy appende "ORDER BY <camelCase(colonna)>"
+        // senza qualificare l'alias dell'entità, quindi senza un alias di select corrispondente
+        // Oracle risponde con ORA-00904 (es. "stato_progetto" -> "statoProgetto", che altrimenti
+        // non esiste: la proprietà reale è stato.dsStatoProgetto)
+        // String queryStr = "SELECT s, s.pigVer , fin, prog, fase, atto, stato FROM PigSisma s "
+        String queryStr = "SELECT s, s.pigVer, fin, prog, fase, atto, stato, "
+                + "prog.soggettoAttuatore AS nmSa, fin.dsTipoFinanziamento AS dsTipoFinanziamento, "
+                + "prog.codiceIntervento AS codiceIntervento, fase.dsFaseSisma AS dsFaseSisma, "
+                + "stato.dsStatoProgetto AS statoProgetto, s.tiStato AS tiStato, s.anno AS anno, "
+                + "s.cdKey AS cdKey, s.dtCreazione AS dtCreazione, s.oggetto AS oggetto "
+                + "FROM PigSisma s "
                 + "JOIN s.pigSismaProgettiAg prog "
                 + "JOIN s.pigSismaProgettiAg.pigSismaFinanziamento fin "
                 + "JOIN s.pigSismaFaseProgetto fase " + "JOIN s.pigSismaValAtto atto "
@@ -175,11 +186,11 @@ public class SismaHelper extends GenericHelper {
         }
 
         if (rDTO.isDtCreazioneInizio()) {
-            queryStr += " AND s.data >= :dtCreazioneStart";
+            queryStr += " AND s.dtCreazione >= :dtCreazioneStart";
         }
 
         if (rDTO.isDtCreazioneFine()) {
-            queryStr += " AND s.data < :dtCreazioneEnd";
+            queryStr += " AND s.dtCreazione < :dtCreazioneEnd";
         }
 
         if (rDTO.isCdOggetto()) {

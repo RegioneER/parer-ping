@@ -52,8 +52,8 @@
             <property name="hibernate.session.events.log" value="false"/>
             <property name="hibernate.ejb.interceptor.session_scoped" value="it.eng.paginator.hibernate.OracleSqlInterceptor"/>
             <!-- Binding the EntityManager and the EntityManagerFactory to JNDI -->
-            <property name="jboss.entity.manager.jndi.name" value="java:/MyEntityManager"/>
-            <property name="jboss.entity.manager.factory.jndi.name" value="java:/MyEntityManagerFactory"/>
+            <property name="jboss.entity.manager.jndi.name" value="java:/PingEntityManager"/>
+            <property name="jboss.entity.manager.factory.jndi.name" value="java:/PingEntityManagerFactory"/>
         </properties>
     </persistence-unit>
 </persistence>

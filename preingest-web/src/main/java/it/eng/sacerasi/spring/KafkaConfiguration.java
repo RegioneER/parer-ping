@@ -17,7 +17,8 @@ import io.confluent.kafka.serializers.AbstractKafkaSchemaSerDeConfig;
 import io.confluent.kafka.serializers.KafkaAvroDeserializer;
 import io.confluent.kafka.serializers.KafkaAvroSerializer;
 import it.eng.parer.spring.cdi.starter.kafka.MessageSenderBean;
-import it.eng.sacerasi.job.coda.spring.PayloadManagerBean;
+import it.eng.sacerasi.job.coda.ejb.PayloadManagerEjb;
+import it.eng.sacerasi.job.consumerCodaVerificaH.ejb.ElaboraCodaVerificaHashEjb;
 import it.eng.sacerasi.job.consumerCodaVerificaH.spring.ConsumerCodaVHBean;
 import it.eng.sacerasi.job.consumerCodaVers.spring.ConsumerCoda1Bean;
 import it.eng.sacerasi.job.consumerCodaVers.spring.ConsumerCoda2Bean;
@@ -222,7 +223,7 @@ public class KafkaConfiguration {
         props.put(AbstractKafkaSchemaSerDeConfig.VALUE_SUBJECT_NAME_STRATEGY,
                 io.confluent.kafka.serializers.subject.TopicNameStrategy.class);
 
-        props.put(ConsumerConfig.AUTO_OFFSET_RESET_CONFIG, "latest");
+        props.put(ConsumerConfig.AUTO_OFFSET_RESET_CONFIG, "earliest");
         props.put(ConsumerConfig.ALLOW_AUTO_CREATE_TOPICS_CONFIG, false);
         props.put(ConsumerConfig.ENABLE_AUTO_COMMIT_CONFIG, false);
         // read_committed: visibili solo i messaggi prodotti in transazioni committed
@@ -258,9 +259,9 @@ public class KafkaConfiguration {
     // =========================================================================
 
     @Bean
-    public JndiObjectFactoryBean myEmf() {
+    public JndiObjectFactoryBean pingEmf() {
         JndiObjectFactoryBean jndi = new JndiObjectFactoryBean();
-        jndi.setJndiName("java:/MyEntityManagerFactory");
+        jndi.setJndiName("java:/PingEntityManagerFactory");
         // proxyInterface: espone il bean come EntityManagerFactory in modo che
         // PersistenceAnnotationBeanPostProcessor lo rilevi per @PersistenceContext
         jndi.setProxyInterface(EntityManagerFactory.class);
@@ -268,9 +269,9 @@ public class KafkaConfiguration {
     }
 
     @Bean
-    public SharedEntityManagerBean entityManager(EntityManagerFactory myEmf) {
+    public SharedEntityManagerBean entityManager(EntityManagerFactory pingEmf) {
         SharedEntityManagerBean bean = new SharedEntityManagerBean();
-        bean.setEntityManagerFactory(myEmf);
+        bean.setEntityManagerFactory(pingEmf);
         return bean;
     }
 
@@ -284,103 +285,42 @@ public class KafkaConfiguration {
     }
 
     @Bean
-    public ConsumerCoda1Bean consumerCoda1Bean(PayloadManagerBean payloadManagerHelper) {
-        return new ConsumerCoda1Bean(payloadManagerHelper);
+    public ConsumerCoda1Bean consumerCoda1Bean(PayloadManagerEjb payloadManagerEjb) {
+        return new ConsumerCoda1Bean(payloadManagerEjb);
     }
 
     @Bean
-    public ConsumerCoda2Bean consumerCoda2Bean(PayloadManagerBean payloadManagerHelper) {
-        return new ConsumerCoda2Bean(payloadManagerHelper);
+    public ConsumerCoda2Bean consumerCoda2Bean(PayloadManagerEjb payloadManagerEjb) {
+        return new ConsumerCoda2Bean(payloadManagerEjb);
     }
 
     @Bean
-    public ConsumerCoda3Bean consumerCoda3Bean(PayloadManagerBean payloadManagerHelper) {
-        return new ConsumerCoda3Bean(payloadManagerHelper);
-    }
-
-    @Bean
-    public PayloadManagerBean payloadManagerBean() {
-        return new PayloadManagerBean();
+    public ConsumerCoda3Bean consumerCoda3Bean(PayloadManagerEjb payloadManagerEjb) {
+        return new ConsumerCoda3Bean(payloadManagerEjb);
     }
 
     // =========================================================================
     // EJB WRAPPERS — lookup JNDI degli EJB necessari ai consumer Spring
     // =========================================================================
 
+    // Logica di business condivisa con i consumer JMS: i consumer Kafka contengono solo
+    // idempotenza tecnica, aggiornamento outbox e gestione errori (retry/DLT).
+
     @Bean
-    public JndiObjectFactoryBean codaHelper() {
-        final JndiObjectFactoryBean jndi = new JndiObjectFactoryBean();
-        jndi.setJndiName("java:app/SacerAsync-ejb/CodaHelper");
-        return jndi;
+    public JndiObjectFactoryBean payloadManagerEjb() {
+        return ejbLookup(PayloadManagerEjb.class);
     }
 
     @Bean
-    public JndiObjectFactoryBean salvataggioDati() {
-        final JndiObjectFactoryBean jndi = new JndiObjectFactoryBean();
-        jndi.setJndiName("java:app/SacerAsync-ejb/SalvataggioDati");
-        return jndi;
+    public JndiObjectFactoryBean elaboraCodaVerificaHashEjb() {
+        return ejbLookup(ElaboraCodaVerificaHashEjb.class);
     }
 
-    @Bean
-    public JndiObjectFactoryBean verificaHashAsync() {
+    private static JndiObjectFactoryBean ejbLookup(Class<?> ejbClass) {
         final JndiObjectFactoryBean jndi = new JndiObjectFactoryBean();
-        jndi.setJndiName("java:app/SacerAsync-ejb/VerificaHashAsyncEjb");
-        return jndi;
-    }
-
-    @Bean
-    public JndiObjectFactoryBean commonDb() {
-        final JndiObjectFactoryBean jndi = new JndiObjectFactoryBean();
-        jndi.setJndiName("java:app/SacerAsync-ejb/CommonDb");
-        return jndi;
-    }
-
-    @Bean
-    public JndiObjectFactoryBean configurationHelper() {
-        final JndiObjectFactoryBean jndi = new JndiObjectFactoryBean();
-        jndi.setJndiName("java:app/SacerAsync-ejb/ConfigurationHelper");
-        return jndi;
-    }
-
-    @Bean
-    public JndiObjectFactoryBean strumentiUrbanisticiHelper() {
-        final JndiObjectFactoryBean jndi = new JndiObjectFactoryBean();
-        jndi.setJndiName("java:app/SacerAsync-ejb/StrumentiUrbanisticiHelper");
-        return jndi;
-    }
-
-    @Bean
-    public JndiObjectFactoryBean sismaEjb() {
-        final JndiObjectFactoryBean jndi = new JndiObjectFactoryBean();
-        jndi.setJndiName("java:app/SacerAsync-ejb/SismaEjb");
-        return jndi;
-    }
-
-    @Bean
-    public JndiObjectFactoryBean sismaHelper() {
-        final JndiObjectFactoryBean jndi = new JndiObjectFactoryBean();
-        jndi.setJndiName("java:app/SacerAsync-ejb/SismaHelper");
-        return jndi;
-    }
-
-    @Bean
-    public JndiObjectFactoryBean backendHelper() {
-        final JndiObjectFactoryBean jndi = new JndiObjectFactoryBean();
-        jndi.setJndiName("java:app/SacerAsync-ejb/BackendHelper");
-        return jndi;
-    }
-
-    @Bean
-    public JndiObjectFactoryBean richiestaSacerHelper() {
-        final JndiObjectFactoryBean jndi = new JndiObjectFactoryBean();
-        jndi.setJndiName("java:app/SacerAsync-ejb/RichiestaSacerHelper");
-        return jndi;
-    }
-
-    @Bean
-    public JndiObjectFactoryBean messaggiHelper() {
-        final JndiObjectFactoryBean jndi = new JndiObjectFactoryBean();
-        jndi.setJndiName("java:app/SacerAsync-ejb/MessaggiHelper");
+        // no-interface view (@LocalBean) del modulo EJB "SacerAsync-ejb"
+        jndi.setJndiName("java:app/SacerAsync-ejb/" + ejbClass.getSimpleName() + "!"
+                + ejbClass.getName());
         return jndi;
     }
 

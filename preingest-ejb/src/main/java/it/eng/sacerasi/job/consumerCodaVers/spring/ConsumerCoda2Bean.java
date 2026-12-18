@@ -19,7 +19,7 @@ import it.eng.sacerasi.exception.SacerPingRuntimeException;
 import it.eng.sacerasi.exception.error.ErrorCategory.PingErrorCategory;
 import it.eng.sacerasi.job.coda.dto.OutboxEvent;
 import it.eng.sacerasi.job.coda.dto.Payload;
-import it.eng.sacerasi.job.coda.spring.PayloadManagerBean;
+import it.eng.sacerasi.job.coda.ejb.PayloadManagerEjb;
 import org.apache.avro.generic.GenericRecord;
 import org.apache.commons.lang3.exception.ExceptionUtils;
 import org.slf4j.Logger;
@@ -31,6 +31,7 @@ import org.springframework.transaction.annotation.Transactional;
 import javax.persistence.EntityManager;
 import javax.persistence.PersistenceContext;
 import java.time.LocalDateTime;
+import java.time.ZoneOffset;
 
 /**
  *
@@ -45,15 +46,16 @@ public class ConsumerCoda2Bean {
     @PersistenceContext
     private EntityManager entityManager;
 
-    private PayloadManagerBean payloadManagerHelper;
+    private PayloadManagerEjb payloadManagerHelper;
 
     @Autowired
-    public ConsumerCoda2Bean(PayloadManagerBean payloadManagerHelper) {
+    public ConsumerCoda2Bean(PayloadManagerEjb payloadManagerHelper) {
         this.payloadManagerHelper = payloadManagerHelper;
     }
 
     @KafkaListener(id = "#{systemProperties['kafka.prefix']}.ConsumerGroupCV2", groupId = "#{systemProperties['kafka.prefix']}.spring-sacer_ping.coda2", topics = "#{systemProperties['kafka.prefix']}.sacer_ping.coda2.raw", concurrency = "#{systemProperties['kafka.concurrency.ping.coda2']}")
-    @Transactional
+    // timeout transazione allineato al transactionTimeout dell'MDB
+    @Transactional(timeout = 3900)
     public void listenCCV2(GenericRecord avroRecord) {
         OutboxEvent event = new OutboxEvent(avroRecord);
         try {
@@ -102,7 +104,7 @@ public class ConsumerCoda2Bean {
     private void aggiornaOutboxEvent(PigOutboxEvent outboxEvent) {
         if (outboxEvent != null) {
             outboxEvent.setProcessed(1);
-            outboxEvent.setProcessedAt(LocalDateTime.now());
+            outboxEvent.setProcessedAt(LocalDateTime.now(ZoneOffset.UTC));
             entityManager.flush();
         } else {
             log.warn("{} :: outboxEvent non trovato, impossibile aggiornare lo stato processed",

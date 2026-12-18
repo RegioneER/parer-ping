@@ -79,7 +79,10 @@ public class StrumentiUrbanisticiHelper extends GenericHelper {
                 PigStrumentiUrbanistici.TiStato.IN_VERSAMENTO,
                 PigStrumentiUrbanistici.TiStato.COMPLETATO);
 
-        String queryStr = "SELECT s, p FROM PigStrumentiUrbanistici s JOIN s.pigStrumUrbPianoStato p WHERE ((s.tiStato IN :set AND s.flInviatoAEnte = '1')";
+        // MAC 41355
+        // String queryStr = "SELECT s, p FROM PigStrumentiUrbanistici s JOIN
+        // s.pigStrumUrbPianoStato p WHERE ((s.tiStato IN :set AND s.flInviatoAEnte = '1')";
+        String queryStr = "SELECT s, p, v.nmVers AS nmEnte, p.nmTipoStrumentoUrbanistico AS nmTipoStrumentoUrbanistico, p.tiFaseStrumento AS tiFaseStrumento, s.anno AS anno, s.cdKey AS cdKey, s.dtCreazione AS dtCreazione, s.tiStato AS tiStato, s.dsDescrizione AS dsDescrizione FROM PigStrumentiUrbanistici s JOIN s.pigStrumUrbPianoStato p JOIN s.pigVer v WHERE ((s.tiStato IN :set AND s.flInviatoAEnte = '1')";
 
         if (rDTO.isNmStato()) {
             set = EnumSet.of(TiStato.valueOf(rDTO.getNmStato()));
@@ -108,7 +111,10 @@ public class StrumentiUrbanisticiHelper extends GenericHelper {
                 PigStrumentiUrbanistici.TiStato.IN_VERSAMENTO,
                 PigStrumentiUrbanistici.TiStato.COMPLETATO);
 
-        String queryStr = "SELECT s, p FROM PigStrumentiUrbanistici s JOIN s.pigStrumUrbPianoStato p WHERE s.tiStato IN :set ";
+        // MAC 41355
+        // String queryStr = "SELECT s, p FROM PigStrumentiUrbanistici s JOIN
+        // s.pigStrumUrbPianoStato p WHERE s.tiStato IN :set ";
+        String queryStr = "SELECT s, p, v.nmVers AS nmEnte, p.nmTipoStrumentoUrbanistico AS nmTipoStrumentoUrbanistico, p.tiFaseStrumento AS tiFaseStrumento, s.anno AS anno, s.cdKey AS cdKey, s.dtCreazione AS dtCreazione, s.tiStato AS tiStato, s.dsDescrizione AS dsDescrizione FROM PigStrumentiUrbanistici s JOIN s.pigStrumUrbPianoStato p JOIN s.pigVer v WHERE s.tiStato IN :set ";
         return findSU(queryStr, rDTO, idVers, set);
     }
 
@@ -127,11 +133,11 @@ public class StrumentiUrbanisticiHelper extends GenericHelper {
         }
 
         if (rDTO.isDtCreazioneInizio()) {
-            queryStr += " AND s.data >= :dtCreazioneStart";
+            queryStr += " AND s.dtCreazione >= :dtCreazioneStart";
         }
 
         if (rDTO.isDtCreazioneFine()) {
-            queryStr += " AND s.data < :dtCreazioneEnd";
+            queryStr += " AND s.dtCreazione < :dtCreazioneEnd";
         }
 
         if (rDTO.isCdOggetto()) {

@@ -73,7 +73,8 @@ public class MonitorOutbox {
     }
 
     /**
-     * Conta gli eventi non elaborati e creati prima della soglia indicata.
+     * Conta gli eventi non elaborati e creati prima della soglia indicata. CREATED_AT e' in UTC: il
+     * confronto avviene con SYS_EXTRACT_UTC(SYSTIMESTAMP).
      *
      * @param minuti soglia in minuti
      *
@@ -82,7 +83,7 @@ public class MonitorOutbox {
     public long contaEventiStuck(int minuti) {
         Query query = entityManager.createNativeQuery(
                 "select count(*) from SACER_PING.PIG_OUTBOX_EVENT where PROCESSED = 0 "
-                        + "and CREATED_AT < SYSTIMESTAMP - NUMTODSINTERVAL(:minuti, 'MINUTE')");
+                        + "and CREATED_AT < SYS_EXTRACT_UTC(SYSTIMESTAMP) - NUMTODSINTERVAL(:minuti, 'MINUTE')");
         query.setParameter("minuti", minuti);
         return ((Number) query.getSingleResult()).longValue();
     }

@@ -99,373 +99,415 @@ public class PayloadManagerEjb {
     @Resource(mappedName = "jca/xadiskLocal")
     private XADiskConnectionFactory xadCf;
 
+    /**
+     * Consumer JMS: deserializza il messaggio e delega a
+     * {@link #manageMessagePayload(Payload, String)}, logica condivisa con i consumer Kafka.
+     *
+     * @param message      messaggio JMS ricevuto
+     * @param consumerName nome del consumer chiamante (usato nei log)
+     *
+     * @throws JMSException       errore nella lettura del messaggio JMS
+     * @throws ParerInternalError errore di deserializzazione o errore applicativo
+     */
     public void manageMessagePayload(Message message, String consumerName)
             throws JMSException, ParerInternalError {
-
-        ObjectMapper mapper = new ObjectMapper();
         if (message instanceof TextMessage) {
-            String consumer = consumerName;
-            final UUID uuid = UUID.randomUUID();
+            Payload payload;
             try {
-                TextMessage textMessage = (TextMessage) message;
-                Payload payload;
-                payload = mapper.readValue(textMessage.getText(), Payload.class);
-                log.debug("[{}] inizio objectId={}", uuid, payload.getObjectId());
-                PigObject object = codaHelper.findPigObjectById(payload.getObjectId());
-                log.debug("[{}] lock PigObject '{}'", uuid, payload.getObjectId());
-                PigUnitaDocObject unitaDoc = codaHelper
-                        .findLockPigUnitaDocObjectById(payload.getUnitaDocId());
-                PigUnitaDocSessione unitaDocSessione = codaHelper
-                        .findLockPigUnitaDocSessioneById(payload.getUnitaDocSessionId());
-                final boolean inCodaVersamento = unitaDoc.getTiStatoUnitaDocObject()
-                        .equalsIgnoreCase(StatoUnitaDocObject.IN_CODA_VERS.name())
-                        && unitaDocSessione.getTiStatoUnitaDocSessione()
-                                .equalsIgnoreCase(StatoUnitaDocSessione.IN_CODA_VERS.name());
-                log.debug(
-                        "[{}] Stati controllati: TiStatoUnitaDocObject = '{}', TiStatoUnitaDocSessione = '{}', esito controllo = {}",
-                        uuid, unitaDoc.getTiStatoUnitaDocObject(),
-                        unitaDocSessione.getTiStatoUnitaDocSessione(), inCodaVersamento);
-                if (inCodaVersamento) {
-                    final String infoLog = "[" + uuid + "] " + consumer + " - idObj = "
-                            + object.getIdObject() + ", idSes = " + object.getIdLastSessioneIngest()
-                            + ", ud = " + unitaDoc.getIdUnitaDocObject() + " :: ";
-                    log.debug("{} ricevuta UD '{}' dell'oggetto '{}'", infoLog,
-                            payload.getUnitaDocId(), payload.getObjectId());
-                    // per evitare problemi di memoria il produttore mette in coda solo gli id degli
-                    // xml
-                    // e adesso con questi id gli xml vengono recuperati
-                    long xmlVersamentoSacerId = payload.getXmlVersamentoSacerId();
-                    long xmlIndiceId = payload.getXmlIndiceId();
-                    String xmlVersamentoSacer = codaHelper
-                            .findXmlSacerUnitaDocById(xmlVersamentoSacerId);
-                    String xmlIndice = codaHelper.findXmlSacerUnitaDocById(xmlIndiceId);
-                    String urlVersamento = payload.getUrlServVersamento();
-                    String userIdSacer = payload.getUserIdSacer();
-                    String passwordSacer = payload.getPasswordSacer();
-                    // chiamo il Servizio Multimedia di Sacer
-                    // recupero il timeout di chiamata al Servizio Multimedia di Sacer
-                    Integer timeout = Integer.valueOf(configurationHelper
-                            .getValoreParamApplicByApplic(Constants.TIMEOUT_VERS_SACER));
-                    // creo l'oggetto contenente i suoi parametri (TipoRichiesta = VERSAMENTO)
-                    // costante oppure letto dall'xml del SIP versato nel file ZIP
-                    RichiestaSacerInput input = new RichiestaSacerInput(
-                            RichiestaSacerInput.TipoRichiestaSacer.VERSAMENTO,
-                            unitaDoc.getCdVerWsSacer(), urlVersamento, xmlVersamentoSacer,
-                            xmlIndice, userIdSacer, passwordSacer, timeout);
-                    // chiamo il Servizio Multimedia di Sacer
-                    EsitoConnessione esitoConnessione = richiestaSacerHelper.upload(input);
-
-                    String codiceErroreVersamento = esitoConnessione.getCodiceErrore();
-                    String codiceEsitoVersamento = esitoConnessione.getCodiceEsito();
-                    String messaggioErroreVersamento = esitoConnessione.getMessaggioErrore();
-
-                    boolean incrementaVersateTimeout = false;
-                    boolean incrementaVersateOk = false;
-                    boolean incrementaVersateErrore = false;
-
-                    if (esitoConnessione.isErroreConnessione()) {
-                        log.debug("{} UD '{}' andata in timeout", infoLog,
-                                unitaDoc.getIdUnitaDocObject());
-                        unitaDoc.setTiStatoUnitaDocObject(
-                                Constants.StatoUnitaDocObject.VERSATA_TIMEOUT.name());
-                        // MEV 27407
-                        Date dtStato = new Date();
-                        unitaDoc.setDtStato(dtStato);
-                        unitaDocSessione.setTiStatoUnitaDocSessione(
-                                Constants.StatoUnitaDocSessione.VERSATA_TIMEOUT.name());
-                        unitaDocSessione.setDtStato(dtStato);
-
-                        incrementaVersateTimeout = true;
-                        String messaggioErrore = esitoConnessione.getDescrErrConnessione();
-                        log.error("{} {}", infoLog, messaggioErrore);
-                    }
-                    log.debug(
-                            "{} ho versato l'UD '{}': codice esito = {}; codice errore = {}; messaggio errore = {}",
-                            infoLog, payload.getUnitaDocId(), codiceEsitoVersamento,
-                            codiceErroreVersamento, messaggioErroreVersamento);
-
-                    if (codiceEsitoVersamento != null) {
-                        if (codiceEsitoVersamento.equals(Constants.EsitoVersamento.POSITIVO.name())
-                                || codiceEsitoVersamento
-                                        .equals(Constants.EsitoVersamento.WARNING.name())) {
-                            // se POSITIVO o WARNING modifico lo stato della unità documentaria in
-                            // VERSATA_OK
-                            this.handlePositivoWarning(codiceEsitoVersamento, unitaDoc,
-                                    unitaDocSessione, infoLog);
-                            incrementaVersateOk = true;
-                        } else {
-                            // se NEGATIVO modifico lo stato della unità documentaria in VERSATA_ERR
-                            this.handleNegativo(codiceEsitoVersamento, unitaDoc, unitaDocSessione,
-                                    infoLog, codiceErroreVersamento, messaggioErroreVersamento);
-                            incrementaVersateErrore = true;
-                        }
-                    }
-                    // se il numero delle unità documentarie versate coincide con il numero di unità
-                    // documentarie da
-                    // versare
-                    log.debug(
-                            "{} Aggiorno i contatori incrementaVersateOk={},incrementaVersateErrore={},incrementaVersateTimeout={}",
-                            infoLog, incrementaVersateOk, incrementaVersateErrore,
-                            incrementaVersateTimeout);
-                    PigSessioneIngest session = codaHelper.aggiornaContatori(
-                            object.getIdLastSessioneIngest().longValueExact(), incrementaVersateOk,
-                            incrementaVersateErrore, incrementaVersateTimeout);
-                    log.debug("{} Versate {} UD; da versare = {}", infoLog,
-                            session.getNiUnitaDocVers(), session.getNiUnitaDocDaVers());
-                    if (session.getNiUnitaDocVers().intValue() == session.getNiUnitaDocDaVers()
-                            .intValue()) {
-
-                        log.debug("{} il numero di UD versate coincide con quello di UD da versare",
-                                infoLog);
-                        long duplicateUd = codaHelper.countUdInObj(object,
-                                Constants.StatoUnitaDocObject.VERSATA_ERR.name(),
-                                Constants.COD_VERS_ERR_CHIAVE_DUPLICATA_OLD)
-                                + codaHelper.countUdInObj(object,
-                                        Constants.StatoUnitaDocObject.VERSATA_ERR.name(),
-                                        Constants.COD_VERS_ERR_CHIAVE_DUPLICATA_NEW);
-                        long timeoutUd = session.getNiUnitaDocVersTimeout().longValue();
-                        // MEV 30209 - Quante ud in ERR_666?
-                        long err666Ud = codaHelper.countUdInObj(object,
-                                Constants.StatoUnitaDocObject.VERSATA_ERR.name(),
-                                MessaggiWSBundle.ERR_666);
-                        // MEV 33855 - Quante ud in ERR_666P?
-                        long err666PUd = codaHelper.countUdInObj(object,
-                                Constants.StatoUnitaDocObject.VERSATA_ERR.name(),
-                                MessaggiWSBundle.ERR_666P);
-                        long errUd = codaHelper.countUdInObj(object,
-                                StatoUnitaDocObject.VERSATA_ERR.name(), null);
-
-                        long errNotDuplicateUd = errUd - duplicateUd;
-
-                        boolean deleteFtp = false;
-                        Date now = Calendar.getInstance().getTime();
-                        // PUNTO a
-                        if (session.getNiUnitaDocVersOk().intValue() == session
-                                .getNiUnitaDocDaVers().intValue() // ho versato correttamente tutte
-                                // le ud per questa sessione.
-                                || (timeoutUd == 0 && errNotDuplicateUd == 0)) {
-                            // nessun ud in errore critico
-                            // tutte le UD contenute nello zip sono state chiuse positivamente o
-                            // sono fallite per errore di una chiave già presente e nessuna è andata
-                            // in timeout
-                            log.debug(
-                                    "{} tutte le UD contenute nello zip sono state chiuse positivamente o sono fallite per errore di una chiave già presente e nessuna è andata in timeout",
-                                    infoLog);
-                            log.debug(
-                                    "{} Nello zip sono presenti {} UD già presenti in sacer (versate precedentemente)",
-                                    infoLog, duplicateUd);
-                            // la sessione viene chiusa positivamente ed assume lo stato CHIUSO_OK
-                            session.setTiStato(Constants.StatoSessioneIngest.CHIUSO_OK.name());
-                            // aggiorno l'oggetto assegnado stato = CHIUSO_OK
-                            object.setTiStatoObject(Constants.StatoOggetto.CHIUSO_OK.name());
-                            session.setDtChiusura(now);
-                            codaHelper.creaStatoSessione(session,
-                                    Constants.StatoSessioneIngest.CHIUSO_OK.name(), now);
-                            log.debug(
-                                    "{} chiudo la sessione positivamente: setto stato sessione '{}' e stato oggetto '{}' ",
-                                    infoLog, session.getTiStato(), object.getTiStatoObject());
-                            deleteFtp = true;
-
-                            log.debug("{} oggetto '{}' => padre '{}'", infoLog,
-                                    object.getIdObject(), object.getPigObjectPadre());
-                            // Se esiste un oggetto 'padre', definisce il suo stato
-                            if (object.getPigObjectPadre() != null) {
-                                // MEV#14100 metodo definisciStatoOggettoPadre()
-                                definisciStatoOggettoPadre(
-                                        object.getPigObjectPadre().getIdObject());
-                            }
-                        } else {
-                            // assegno zero al flag di sessione verificata
-                            session.setFlSesErrVerif(Constants.DB_FALSE);
-                            log.debug("{} imposto flSessioneErrVerificata '{}'", infoLog,
-                                    session.getFlSesErrVerif());
-                            // PUNTO c
-                            if (timeoutUd > 0 || err666Ud > 0 || err666PUd > 0) {
-                                // Esistono UD chiuse con TIMEOUT Imposto oggetto e sessione con
-                                // stato
-                                // CHIUSO_ERR_RECUPERABILE
-                                // MEV 30209 Esistono UD chiuse in VERSATA_ERR con codice d'errore
-                                // ERR_666 -> Imposto
-                                // oggetto e sessione con stato CHIUSO_ERR_RECUPERABILE
-                                log.debug("{} Nello zip sono presenti {} UD versate con TIMEOUT",
-                                        infoLog, timeoutUd);
-                                log.debug("{} Nello zip sono presenti {} UD versate con ERR_666",
-                                        infoLog, err666Ud);
-                                log.debug("{} Nello zip sono presenti {} UD versate con ERR_666P",
-                                        infoLog, err666PUd);
-                                // la sessione viene chiusa negativamente ed assume lo stato
-                                // CHIUSO_ERR_RECUPERABILE
-                                session.setTiStato(
-                                        Constants.StatoSessioneIngest.CHIUSO_ERR_RECUPERABILE
-                                                .name());
-                                // assegno codice di errore = PING-CONSCODA-002 e setto dlErr
-                                session.setCdErr(MessaggiWSBundle.PING_CONSCODA_002);
-                                // setto dlErr = Il versamento di almeno una unità documentaria è
-                                // fallito
-                                session.setDlErr(MessaggiWSBundle
-                                        .getString(MessaggiWSBundle.PING_CONSCODA_002));
-                                // aggiorno l'oggetto assegnando stato = CHIUSO_ERR_RECUPERABILE
-                                object.setTiStatoObject(
-                                        Constants.StatoOggetto.CHIUSO_ERR_RECUPERABILE.name());
-                                session.setDtChiusura(now);
-                                codaHelper.creaStatoSessione(session,
-                                        Constants.StatoSessioneIngest.CHIUSO_ERR_RECUPERABILE
-                                                .name(),
-                                        now);
-
-                                session.setDtChiusura(now);
-
-                                // MEV 35357 adeguato il comportamento al pulsante "IMPOSTA COME
-                                // ERRORE RECUPERABILE"
-                                session.setFlSesErrVerif("1");
-                                session.setFlSesErrNonRisolub("0");
-                                object.setFlVersSacerDaRecup(Constants.DB_TRUE);
-
-                                // PUNTO b
-                            } else {
-                                log.debug(
-                                        "{} Nello zip sono presenti {} UD versate con errore diverso da CHIAVE DUPLICATA",
-                                        infoLog, errNotDuplicateUd);
-                                /*
-                                 * se almeno una UD è stata chiusa in errore la sessione viene
-                                 * chiusa in errore ed assume lo stato CHIUSO_ERR_VERS (anche se
-                                 * potenzialmente alcune UD sono state inviate a SACER)
-                                 */
-                                session.setTiStato(
-                                        Constants.StatoSessioneIngest.CHIUSO_ERR_VERS.name());
-                                // assegno codice di errore = PING-CONSCODA-001 e setto dlErr
-                                session.setCdErr(MessaggiWSBundle.PING_CONSCODA_001);
-                                // setto dlErr = Il versamento di almeno una unità documentaria è
-                                // fallito
-                                session.setDlErr(MessaggiWSBundle
-                                        .getString(MessaggiWSBundle.PING_CONSCODA_001));
-                                // aggiorno l'oggetto assegnando stato = CHIUSO_ERR_VERS
-                                object.setTiStatoObject(
-                                        Constants.StatoOggetto.CHIUSO_ERR_VERS.name());
-                                session.setDtChiusura(now);
-                                codaHelper.creaStatoSessione(session,
-                                        Constants.StatoOggetto.CHIUSO_ERR_VERS.name(), now);
-                                log.debug(
-                                        "{} almeno una UD è stata chiusa in errore: sessione e oggetto assumono lo  stato {} e "
-                                                + "assegno zero al flag di sessione verificata (anche se potenzialmente alcune UD sono state inviate a SACER)",
-                                        infoLog, object.getTiStatoObject());
-                                // non cancello più il file perché adesso questo caso viene trattato
-                                // come quello
-                                // timeout. Ovvero verrà recuperato.
-
-                                // MEV 22064 - Il SU va in stato ERRORE
-                                if (object.getPigObjectPadre() != null) {
-                                    // MEV 22064 - ora lo stato da gestire è IN_VERSAMENTO e non più
-                                    // IN_ELABORAZIONE per i SU.
-                                    PigStrumentiUrbanistici pigStrumentiUrbanistici = strumentiUrbanisticiHelper
-                                            .getPigStrumUrbByCdKeyAndTiStato(
-                                                    object.getPigObjectPadre().getCdKeyObject(),
-                                                    PigStrumentiUrbanistici.TiStato.IN_VERSAMENTO_ENTE);
-
-                                    // MEV 30026
-                                    if (pigStrumentiUrbanistici == null) {
-                                        // lo cerchiamo in ufficio urbanistica
-                                        pigStrumentiUrbanistici = strumentiUrbanisticiHelper
-                                                .getPigStrumUrbByCdKeyAndTiStato(
-                                                        strumentiUrbanisticiHelper
-                                                                .getCdKeyFromUfficioUrbanisticaObject(
-                                                                        object.getPigObjectPadre()
-                                                                                .getCdKeyObject()),
-                                                        PigStrumentiUrbanistici.TiStato.IN_VERSAMENTO);
-                                    }
-
-                                    if (pigStrumentiUrbanistici != null) {
-                                        PigErrore errore = messaggiHelper
-                                                .retrievePigErrore("PING-ERRSU27");
-                                        if (unitaDoc.getCdErrSacer() != null
-                                                && unitaDoc.getCdErrSacer().equals("UD-008-001")) {
-                                            errore = messaggiHelper
-                                                    .retrievePigErrore("PING-ERRSU28");
-                                        }
-                                        pigStrumentiUrbanistici = strumentiUrbanisticiHelper
-                                                .aggiornaStato(pigStrumentiUrbanistici,
-                                                        PigStrumentiUrbanistici.TiStato.ERRORE);
-
-                                        // MEV 31151 - se esiste un errore già settato e è quello
-                                        // generico lo
-                                        // sostituiamo con quello nuovo,
-                                        // altrimenti (per ora) il primo errore non generico
-                                        // segnalato è quello
-                                        // principale.
-                                        if (pigStrumentiUrbanistici.getCdErr() == null
-                                                || pigStrumentiUrbanistici.getCdErr()
-                                                        .equals("PING-ERRSU27")) {
-                                            pigStrumentiUrbanistici.setCdErr(errore.getCdErrore());
-                                            pigStrumentiUrbanistici.setDsErr(errore.getDsErrore());
-                                        }
-                                    }
-                                }
-
-                                // MEV 30935 - Il SISMA va in stato ERRORE
-                                if (object.getPigObjectPadre() != null) {
-                                    // MEV 30935 - ora lo stato da gestire è IN_VERSAMENTO e non più
-                                    // IN_ELABORAZIONE per
-                                    // i SU.
-                                    PigSisma pigSisma = sismaHelper.getPigSismaByCdKeyAndTiStato(
-                                            object.getPigObjectPadre().getCdKeyObject(),
-                                            PigSisma.TiStato.IN_VERSAMENTO);
-                                    if (pigSisma == null) {
-                                        pigSisma = sismaHelper.getPigSismaByCdKeyAndTiStato(
-                                                object.getPigObjectPadre().getCdKeyObject(),
-                                                PigSisma.TiStato.IN_VERSAMENTO_SA);
-                                    }
-
-                                    if (pigSisma != null) {
-                                        PigErrore errore = messaggiHelper
-                                                .retrievePigErrore("PING-ERRSSISMA27");
-                                        pigSisma = sismaHelper.aggiornaStato(pigSisma,
-                                                PigSisma.TiStato.ERRORE);
-                                        pigSisma.setCdErr(errore.getCdErrore());
-                                        pigSisma.setDsErr(errore.getDsErrore());
-                                    }
-                                }
-                            }
-                        }
-                        if (deleteFtp) {
-                            // cancello cartella raggiungibile con il percorso:
-                            // - cartella root specificata dal parametro "ROOT_FTP"
-                            String rootDir = commonDb.getRootFtpParam();
-                            // - cartella definita dal path di input specificato dal versatore
-                            String ftpPath = object.getPigVer().getDsPathInputFtp();
-                            // - cartella definita dal codice identificante l'oggetto
-                            String ftpDir = object.getCdKeyObject();
-                            deleteDir(infoLog, rootDir, ftpPath, ftpDir);
-
-                            // MEV25602 e MEV34843 - mi assicuro di cancellare anche il file su OS
-                            // se presente.
-                            for (PigFileObject fileObject : object.getPigFileObjects()) {
-                                if (fileObject.getPigFileObjectStorage() != null) {
-                                    PigFileObjectStorage pfos = fileObject
-                                            .getPigFileObjectStorage();
-                                    BackendStorage backend = backendHelper
-                                            .getBackend(pfos.getIdDecBackend());
-                                    ObjectStorageBackend config = backendHelper
-                                            .getObjectStorageConfigurationForVersamento(
-                                                    backend.getBackendName(), pfos.getNmBucket());
-
-                                    backendHelper.deleteS3Object(config, pfos.getCdKeyFile());
-                                }
-                            }
-                        }
-                    }
-                } else {
-                    log.error(
-                            "Errore, messaggio probabilmente doppio nella coda, PigObject: {}  unitaDoc: {} unitaDocSessione: {}",
-                            object.getIdObject(), unitaDoc.getIdUnitaDocObject(),
-                            unitaDocSessione.getIdUnitaDocSessione());
-                }
-                log.debug("[{}] fine objectId={}", uuid, payload.getObjectId());
-            } catch (InterruptedException e) {
-                // Restore interrupted state...
-                Thread.currentThread().interrupt();
+                payload = new ObjectMapper().readValue(((TextMessage) message).getText(),
+                        Payload.class);
             } catch (Exception ex) {
                 throw new ParerInternalError("Errore generico nel consumer " + ex);
             }
+            manageMessagePayload(payload, consumerName);
+        }
+    }
+
+    /**
+     * Logica di versamento dell'UD a Sacer, condivisa tra consumer JMS (EJB) e Kafka (bean Spring).
+     *
+     * @param payload      payload deserializzato del messaggio
+     * @param consumerName nome del consumer chiamante (usato nei log)
+     *
+     * @throws ParerInternalError errore applicativo
+     */
+    public void manageMessagePayload(Payload payload, String consumerName)
+            throws ParerInternalError {
+
+        String consumer = consumerName;
+        final UUID uuid = UUID.randomUUID();
+        try {
+            log.debug("[{}] inizio objectId={}", uuid, payload.getObjectId());
+            PigObject object = codaHelper.findPigObjectById(payload.getObjectId());
+            log.debug("[{}] lock PigObject '{}'", uuid, payload.getObjectId());
+            PigUnitaDocObject unitaDoc = codaHelper
+                    .findLockPigUnitaDocObjectById(payload.getUnitaDocId());
+            PigUnitaDocSessione unitaDocSessione = codaHelper
+                    .findLockPigUnitaDocSessioneById(payload.getUnitaDocSessionId());
+            // entità assenti (es. record riletto dopo la pulizia): esito negativo, messaggio
+            // scartato
+            final boolean inCodaVersamento = unitaDoc != null && unitaDocSessione != null
+                    && StatoUnitaDocObject.IN_CODA_VERS.name()
+                            .equalsIgnoreCase(unitaDoc.getTiStatoUnitaDocObject())
+                    && StatoUnitaDocSessione.IN_CODA_VERS.name()
+                            .equalsIgnoreCase(unitaDocSessione.getTiStatoUnitaDocSessione());
+            log.debug(
+                    "[{}] Stati controllati: TiStatoUnitaDocObject = '{}', TiStatoUnitaDocSessione = '{}', esito controllo = {}",
+                    uuid, unitaDoc != null ? unitaDoc.getTiStatoUnitaDocObject() : null,
+                    unitaDocSessione != null ? unitaDocSessione.getTiStatoUnitaDocSessione()
+                            : null,
+                    inCodaVersamento);
+            if (inCodaVersamento) {
+                final String infoLog = "[" + uuid + "] " + consumer + " - idObj = "
+                        + object.getIdObject()
+                        + ", idSes = " + object.getIdLastSessioneIngest() + ", ud = "
+                        + unitaDoc.getIdUnitaDocObject()
+                        + " :: ";
+                log.debug("{} ricevuta UD '{}' dell'oggetto '{}'", infoLog, payload.getUnitaDocId(),
+                        payload.getObjectId());
+                // per evitare problemi di memoria il produttore mette in coda solo gli id degli xml
+                // e adesso con questi id gli xml vengono recuperati
+                long xmlVersamentoSacerId = payload.getXmlVersamentoSacerId();
+                long xmlIndiceId = payload.getXmlIndiceId();
+                String xmlVersamentoSacer = codaHelper
+                        .findXmlSacerUnitaDocById(xmlVersamentoSacerId);
+                String xmlIndice = codaHelper.findXmlSacerUnitaDocById(xmlIndiceId);
+                String urlVersamento = payload.getUrlServVersamento();
+                String userIdSacer = payload.getUserIdSacer();
+                String passwordSacer = payload.getPasswordSacer();
+                // chiamo il Servizio Multimedia di Sacer
+                // recupero il timeout di chiamata al Servizio Multimedia di Sacer
+                Integer timeout = Integer
+                        .valueOf(configurationHelper
+                                .getValoreParamApplicByApplic(Constants.TIMEOUT_VERS_SACER));
+                // creo l'oggetto contenente i suoi parametri (TipoRichiesta = VERSAMENTO)
+                // costante oppure letto dall'xml del SIP versato nel file ZIP
+                RichiestaSacerInput input = new RichiestaSacerInput(
+                        RichiestaSacerInput.TipoRichiestaSacer.VERSAMENTO,
+                        unitaDoc.getCdVerWsSacer(), urlVersamento, xmlVersamentoSacer, xmlIndice,
+                        userIdSacer,
+                        passwordSacer, timeout);
+                // chiamo il Servizio Multimedia di Sacer
+                EsitoConnessione esitoConnessione = richiestaSacerHelper.upload(input);
+
+                String codiceErroreVersamento = esitoConnessione.getCodiceErrore();
+                String codiceEsitoVersamento = esitoConnessione.getCodiceEsito();
+                String messaggioErroreVersamento = esitoConnessione.getMessaggioErrore();
+
+                boolean incrementaVersateTimeout = false;
+                boolean incrementaVersateOk = false;
+                boolean incrementaVersateErrore = false;
+
+                if (esitoConnessione.isErroreConnessione()) {
+                    log.debug("{} UD '{}' andata in timeout", infoLog,
+                            unitaDoc.getIdUnitaDocObject());
+                    unitaDoc.setTiStatoUnitaDocObject(StatoUnitaDocObject.VERSATA_TIMEOUT.name());
+                    // MEV 27407
+                    Date dtStato = new Date();
+                    unitaDoc.setDtStato(dtStato);
+                    unitaDocSessione.setTiStatoUnitaDocSessione(
+                            StatoUnitaDocSessione.VERSATA_TIMEOUT.name());
+                    unitaDocSessione.setDtStato(dtStato);
+
+                    incrementaVersateTimeout = true;
+                    String messaggioErrore = esitoConnessione.getDescrErrConnessione();
+                    log.error("{} {}", infoLog, messaggioErrore);
+                }
+                log.debug(
+                        "{} ho versato l'UD '{}': codice esito = {}; codice errore = {}; messaggio errore = {}",
+                        infoLog, payload.getUnitaDocId(), codiceEsitoVersamento,
+                        codiceErroreVersamento,
+                        messaggioErroreVersamento);
+
+                if (codiceEsitoVersamento != null) {
+                    if (codiceEsitoVersamento.equals(Constants.EsitoVersamento.POSITIVO.name())
+                            || codiceEsitoVersamento
+                                    .equals(Constants.EsitoVersamento.WARNING.name())) {
+                        // se POSITIVO o WARNING modifico lo stato della unità documentaria in
+                        // VERSATA_OK
+                        this.handlePositivoWarning(codiceEsitoVersamento, unitaDoc,
+                                unitaDocSessione, infoLog);
+                        incrementaVersateOk = true;
+                    } else {
+                        // se NEGATIVO modifico lo stato della unità documentaria in VERSATA_ERR
+                        this.handleNegativo(codiceEsitoVersamento, unitaDoc, unitaDocSessione,
+                                infoLog,
+                                codiceErroreVersamento, messaggioErroreVersamento);
+                        incrementaVersateErrore = true;
+                    }
+                }
+                // se il numero delle unità documentarie versate coincide con il numero di unità
+                // documentarie da
+                // versare
+                log.debug(
+                        "{} Aggiorno i contatori incrementaVersateOk={},incrementaVersateErrore={},incrementaVersateTimeout={}",
+                        infoLog, incrementaVersateOk, incrementaVersateErrore,
+                        incrementaVersateTimeout);
+                PigSessioneIngest session = codaHelper.aggiornaContatori(
+                        object.getIdLastSessioneIngest().longValueExact(), incrementaVersateOk,
+                        incrementaVersateErrore,
+                        incrementaVersateTimeout);
+                log.debug("{} Versate {} UD; da versare = {}", infoLog, session.getNiUnitaDocVers(),
+                        session.getNiUnitaDocDaVers());
+                if (session.getNiUnitaDocVers().intValue() == session.getNiUnitaDocDaVers()
+                        .intValue()) {
+
+                    log.debug("{} il numero di UD versate coincide con quello di UD da versare",
+                            infoLog);
+                    long duplicateUd = codaHelper.countUdInObj(object,
+                            Constants.StatoUnitaDocObject.VERSATA_ERR.name(),
+                            Constants.COD_VERS_ERR_CHIAVE_DUPLICATA_OLD)
+                            + codaHelper.countUdInObj(object,
+                                    Constants.StatoUnitaDocObject.VERSATA_ERR.name(),
+                                    Constants.COD_VERS_ERR_CHIAVE_DUPLICATA_NEW);
+                    long timeoutUd = session.getNiUnitaDocVersTimeout().longValue();
+                    // MEV 30209 - Quante ud in ERR_666?
+                    long err666Ud = codaHelper.countUdInObj(object,
+                            Constants.StatoUnitaDocObject.VERSATA_ERR.name(),
+                            MessaggiWSBundle.ERR_666);
+                    // MEV 33855 - Quante ud in ERR_666P?
+                    long err666PUd = codaHelper.countUdInObj(object,
+                            Constants.StatoUnitaDocObject.VERSATA_ERR.name(),
+                            MessaggiWSBundle.ERR_666P);
+                    long errUd = codaHelper.countUdInObj(object,
+                            StatoUnitaDocObject.VERSATA_ERR.name(), null);
+
+                    long errNotDuplicateUd = errUd - duplicateUd;
+
+                    boolean deleteFtp = false;
+                    Date now = Calendar.getInstance().getTime();
+                    // PUNTO a
+                    if (session.getNiUnitaDocVersOk().intValue() == session
+                            .getNiUnitaDocDaVers().intValue() // ho versato correttamente tutte
+                            // le ud per questa sessione.
+                            || (timeoutUd == 0 && errNotDuplicateUd == 0)) {// nessun ud in
+                        // errore critico
+                        // tutte le UD contenute nello zip sono state chiuse positivamente o
+                        // sono fallite per errore
+                        // di una chiave già presente e nessuna è andata in timeout
+                        log.debug(
+                                "{} tutte le UD contenute nello zip sono state chiuse positivamente o sono fallite per errore di una chiave già presente e nessuna è andata in timeout",
+                                infoLog);
+                        log.debug(
+                                "{} Nello zip sono presenti {} UD già presenti in sacer (versate precedentemente)",
+                                infoLog, duplicateUd);
+                        // la sessione viene chiusa positivamente ed assume lo stato CHIUSO_OK
+                        session.setTiStato(Constants.StatoSessioneIngest.CHIUSO_OK.name());
+                        // aggiorno l'oggetto assegnado stato = CHIUSO_OK
+                        object.setTiStatoObject(Constants.StatoOggetto.CHIUSO_OK.name());
+                        session.setDtChiusura(now);
+                        codaHelper.creaStatoSessione(session,
+                                Constants.StatoSessioneIngest.CHIUSO_OK.name(), now);
+                        log.debug(
+                                "{} chiudo la sessione positivamente: setto stato sessione '{}' e stato oggetto '{}' ",
+                                infoLog, session.getTiStato(), object.getTiStatoObject());
+                        deleteFtp = true;
+
+                        log.debug("{} oggetto '{}' => padre '{}'", infoLog,
+                                object.getIdObject(), object.getPigObjectPadre());
+                        // Se esiste un oggetto 'padre', definisce il suo stato
+                        if (object.getPigObjectPadre() != null) {
+                            // MEV#14100 metodo definisciStatoOggettoPadre()
+                            definisciStatoOggettoPadre(
+                                    object.getPigObjectPadre().getIdObject());
+                        }
+                    } else {
+                        // assegno zero al flag di sessione verificata
+                        session.setFlSesErrVerif(Constants.DB_FALSE);
+                        log.debug("{} imposto flSessioneErrVerificata '{}'", infoLog,
+                                session.getFlSesErrVerif());
+                        // PUNTO c
+                        if (timeoutUd > 0 || err666Ud > 0 || err666PUd > 0) {
+                            // Esistono UD chiuse con TIMEOUT Imposto oggetto e sessione con
+                            // stato
+                            // CHIUSO_ERR_RECUPERABILE
+                            // MEV 30209 Esistono UD chiuse in VERSATA_ERR con codice d'errore
+                            // ERR_666 -> Imposto
+                            // oggetto e sessione con stato CHIUSO_ERR_RECUPERABILE
+                            log.debug("{} Nello zip sono presenti {} UD versate con TIMEOUT",
+                                    infoLog, timeoutUd);
+                            log.debug("{} Nello zip sono presenti {} UD versate con ERR_666",
+                                    infoLog, err666Ud);
+                            log.debug("{} Nello zip sono presenti {} UD versate con ERR_666P",
+                                    infoLog, err666PUd);
+                            // la sessione viene chiusa negativamente ed assume lo stato
+                            // CHIUSO_ERR_RECUPERABILE
+                            session.setTiStato(
+                                    Constants.StatoSessioneIngest.CHIUSO_ERR_RECUPERABILE
+                                            .name());
+                            // assegno codice di errore = PING-CONSCODA-002 e setto dlErr
+                            session.setCdErr(MessaggiWSBundle.PING_CONSCODA_002);
+                            // setto dlErr = Il versamento di almeno una unità documentaria è
+                            // fallito
+                            session.setDlErr(MessaggiWSBundle
+                                    .getString(MessaggiWSBundle.PING_CONSCODA_002));
+                            // aggiorno l'oggetto assegnando stato = CHIUSO_ERR_RECUPERABILE
+                            object.setTiStatoObject(
+                                    Constants.StatoOggetto.CHIUSO_ERR_RECUPERABILE.name());
+                            session.setDtChiusura(now);
+                            codaHelper.creaStatoSessione(session,
+                                    Constants.StatoSessioneIngest.CHIUSO_ERR_RECUPERABILE
+                                            .name(),
+                                    now);
+
+                            session.setDtChiusura(now);
+
+                            // MEV 35357 adeguato il comportamento al pulsante "IMPOSTA COME
+                            // ERRORE RECUPERABILE"
+                            session.setFlSesErrVerif("1");
+                            session.setFlSesErrNonRisolub("0");
+                            object.setFlVersSacerDaRecup(Constants.DB_TRUE);
+
+                            // PUNTO b
+                        } else {
+                            log.debug(
+                                    "{} Nello zip sono presenti {} UD versate con errore diverso da CHIAVE DUPLICATA",
+                                    infoLog, errNotDuplicateUd);
+                            /*
+                             * se almeno una UD è stata chiusa in errore la sessione viene chiusa in
+                             * errore ed assume lo stato CHIUSO_ERR_VERS (anche se potenzialmente
+                             * alcune UD sono state inviate a SACER)
+                             */
+                            session.setTiStato(
+                                    Constants.StatoSessioneIngest.CHIUSO_ERR_VERS.name());
+                            // assegno codice di errore = PING-CONSCODA-001 e setto dlErr
+                            session.setCdErr(MessaggiWSBundle.PING_CONSCODA_001);
+                            // setto dlErr = Il versamento di almeno una unità documentaria è
+                            // fallito
+                            session.setDlErr(MessaggiWSBundle
+                                    .getString(MessaggiWSBundle.PING_CONSCODA_001));
+                            // aggiorno l'oggetto assegnando stato = CHIUSO_ERR_VERS
+                            object.setTiStatoObject(
+                                    Constants.StatoOggetto.CHIUSO_ERR_VERS.name());
+                            session.setDtChiusura(now);
+                            codaHelper.creaStatoSessione(session,
+                                    Constants.StatoOggetto.CHIUSO_ERR_VERS.name(), now);
+                            log.debug(
+                                    "{} almeno una UD è stata chiusa in errore: sessione e oggetto assumono lo  stato {} e "
+                                            + "assegno zero al flag di sessione verificata (anche se potenzialmente alcune UD sono state inviate a SACER)",
+                                    infoLog, object.getTiStatoObject());
+                            // non cancello più il file perché adesso questo caso viene trattato
+                            // come quello
+                            // timeout. Ovvero verrà recuperato.
+
+                            // MEV 22064 - Il SU va in stato ERRORE
+                            if (object.getPigObjectPadre() != null) {
+                                // MEV 22064 - ora lo stato da gestire è IN_VERSAMENTO e non più
+                                // IN_ELABORAZIONE per i SU.
+                                PigStrumentiUrbanistici pigStrumentiUrbanistici = strumentiUrbanisticiHelper
+                                        .getPigStrumUrbByCdKeyAndTiStato(
+                                                object.getPigObjectPadre().getCdKeyObject(),
+                                                PigStrumentiUrbanistici.TiStato.IN_VERSAMENTO_ENTE);
+
+                                // MEV 30026
+                                if (pigStrumentiUrbanistici == null) {
+                                    // lo cerchiamo in ufficio urbanistica
+                                    pigStrumentiUrbanistici = strumentiUrbanisticiHelper
+                                            .getPigStrumUrbByCdKeyAndTiStato(
+                                                    strumentiUrbanisticiHelper
+                                                            .getCdKeyFromUfficioUrbanisticaObject(
+                                                                    object.getPigObjectPadre()
+                                                                            .getCdKeyObject()),
+                                                    PigStrumentiUrbanistici.TiStato.IN_VERSAMENTO);
+                                }
+
+                                if (pigStrumentiUrbanistici != null) {
+                                    PigErrore errore = messaggiHelper
+                                            .retrievePigErrore("PING-ERRSU27");
+                                    if (unitaDoc.getCdErrSacer() != null
+                                            && unitaDoc.getCdErrSacer().equals("UD-008-001")) {
+                                        errore = messaggiHelper
+                                                .retrievePigErrore("PING-ERRSU28");
+                                    }
+                                    pigStrumentiUrbanistici = strumentiUrbanisticiHelper
+                                            .aggiornaStato(pigStrumentiUrbanistici,
+                                                    PigStrumentiUrbanistici.TiStato.ERRORE);
+
+                                    // MEV 31151 - se esiste un errore già settato e è quello
+                                    // generico lo
+                                    // sostituiamo con quello nuovo,
+                                    // altrimenti (per ora) il primo errore non generico
+                                    // segnalato è quello
+                                    // principale.
+                                    if (pigStrumentiUrbanistici.getCdErr() == null
+                                            || pigStrumentiUrbanistici.getCdErr()
+                                                    .equals("PING-ERRSU27")) {
+                                        pigStrumentiUrbanistici.setCdErr(errore.getCdErrore());
+                                        pigStrumentiUrbanistici.setDsErr(errore.getDsErrore());
+                                    }
+                                }
+                            }
+
+                            // MEV 30935 - Il SISMA va in stato ERRORE
+                            if (object.getPigObjectPadre() != null) {
+                                // MEV 30935 - ora lo stato da gestire è IN_VERSAMENTO e non più
+                                // IN_ELABORAZIONE per
+                                // i SU.
+                                PigSisma pigSisma = sismaHelper.getPigSismaByCdKeyAndTiStato(
+                                        object.getPigObjectPadre().getCdKeyObject(),
+                                        PigSisma.TiStato.IN_VERSAMENTO);
+                                if (pigSisma == null) {
+                                    pigSisma = sismaHelper.getPigSismaByCdKeyAndTiStato(
+                                            object.getPigObjectPadre().getCdKeyObject(),
+                                            PigSisma.TiStato.IN_VERSAMENTO_SA);
+                                }
+
+                                if (pigSisma != null) {
+                                    PigErrore errore = messaggiHelper
+                                            .retrievePigErrore("PING-ERRSSISMA27");
+                                    pigSisma = sismaHelper.aggiornaStato(pigSisma,
+                                            PigSisma.TiStato.ERRORE);
+                                    pigSisma.setCdErr(errore.getCdErrore());
+                                    pigSisma.setDsErr(errore.getDsErrore());
+                                }
+                            }
+                        }
+                    }
+                    if (deleteFtp) {
+                        // cancello cartella raggiungibile con il percorso:
+                        // - cartella root specificata dal parametro "ROOT_FTP"
+                        String rootDir = commonDb.getRootFtpParam();
+                        // - cartella definita dal path di input specificato dal versatore
+                        String ftpPath = object.getPigVer().getDsPathInputFtp();
+                        // - cartella definita dal codice identificante l'oggetto
+                        String ftpDir = object.getCdKeyObject();
+                        deleteDir(infoLog, rootDir, ftpPath, ftpDir);
+
+                        // MEV25602 e MEV34843 - mi assicuro di cancellare anche il file su OS
+                        // se presente.
+                        for (PigFileObject fileObject : object.getPigFileObjects()) {
+                            if (fileObject.getPigFileObjectStorage() != null) {
+                                PigFileObjectStorage pfos = fileObject
+                                        .getPigFileObjectStorage();
+                                BackendStorage backend = backendHelper
+                                        .getBackend(pfos.getIdDecBackend());
+                                ObjectStorageBackend config = backendHelper
+                                        .getObjectStorageConfigurationForVersamento(
+                                                backend.getBackendName(), pfos.getNmBucket());
+
+                                backendHelper.deleteS3Object(config, pfos.getCdKeyFile());
+                            }
+                        }
+                    }
+                }
+            } else if (unitaDoc == null || unitaDocSessione == null) {
+                log.warn(
+                        "[{}] {} - messaggio scartato: unitaDoc o unitaDocSessione non trovata (unitaDocTrovata={}, unitaDocSessioneTrovata={}), PigObject: {}  unitaDoc: {} unitaDocSessione: {}",
+                        uuid, consumer, unitaDoc != null, unitaDocSessione != null,
+                        payload.getObjectId(), payload.getUnitaDocId(),
+                        payload.getUnitaDocSessionId());
+            } else {
+                log.warn(
+                        "Messaggio probabilmente doppio nella coda (stato non più IN_CODA_VERS), skip :: PigObject: {}  unitaDoc: {} unitaDocSessione: {}",
+                        payload.getObjectId(), payload.getUnitaDocId(),
+                        payload.getUnitaDocSessionId());
+            }
+            log.debug("[{}] fine objectId={}", uuid, payload.getObjectId());
+        } catch (InterruptedException e) {
+            // Restore interrupted state...
+            Thread.currentThread().interrupt();
+        } catch (Exception ex) {
+            throw new ParerInternalError("Errore generico nel consumer " + ex);
         }
     }
 

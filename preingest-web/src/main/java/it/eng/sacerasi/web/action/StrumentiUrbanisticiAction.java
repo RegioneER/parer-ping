@@ -726,7 +726,10 @@ public class StrumentiUrbanisticiAction extends StrumentiUrbanisticiAbstractActi
             getForm().getFiltriStrumentiUrbanistici().setEditMode();
             popolaFiltriRicercaStrumentiUrbanistici();
 
-            popolaStrumentiUrbanisticiList();
+            if (getForm().getFiltriStrumentiUrbanistici().postAndValidate(getRequest(),
+                    getMessageBox())) {
+                popolaStrumentiUrbanisticiList();
+            }
 
             // Popola i dati generali
             StrumentiUrbanisticiHelper.DatiAnagraficiDto datiAnagraficiDto = strumentiUrbanisticiHelper
@@ -1716,7 +1719,10 @@ public class StrumentiUrbanisticiAction extends StrumentiUrbanisticiAbstractActi
     // MEV26278
     @Override
     public void ricercaStrumentiUrbanistici() throws EMFError {
-        popolaStrumentiUrbanisticiList();
+        if (getForm().getFiltriStrumentiUrbanistici().postAndValidate(getRequest(),
+                getMessageBox())) {
+            popolaStrumentiUrbanisticiList();
+        }
 
         forwardToPublisher(Application.Publisher.STRUMENTI_URBANISTICI);
     }
@@ -1826,34 +1832,32 @@ public class StrumentiUrbanisticiAction extends StrumentiUrbanisticiAbstractActi
     }
 
     private void popolaStrumentiUrbanisticiList() throws EMFError {
-        if (getForm().getFiltriStrumentiUrbanistici().postAndValidate(getRequest(),
-                getMessageBox())) {
-            RicercaStrumentiUrbanisticiDTO ricercaStrumentiUrbanisticiDTO = new RicercaStrumentiUrbanisticiDTO(
-                    getForm().getFiltriStrumentiUrbanistici(), isUtenteUfficioUrbanistico());
 
-            // POPOLA LA LISTA STRUMENTI URBANISTICI
-            BaseTableInterface<?> strumUrbTable;
+        RicercaStrumentiUrbanisticiDTO ricercaStrumentiUrbanisticiDTO = new RicercaStrumentiUrbanisticiDTO(
+                getForm().getFiltriStrumentiUrbanistici(), isUtenteUfficioUrbanistico());
 
-            if (isUtenteUfficioUrbanistico()) {
-                strumUrbTable = strumentiUrbanisticiEjb
-                        .findSUStatesTBUfficioUrbanistica(ricercaStrumentiUrbanisticiDTO);
-                getForm().getStrumentiUrbanisticiList().setHideDeleteButton(true);
-                getForm().getStrumentiUrbanisticiList().setHideUpdateButton(true);
-                getForm().getStrumentiUrbanisticiList().setHideInsertButton(true);
-                getForm().getStrumentiUrbanisticiButtonList().setViewMode();
-            } else {
-                strumUrbTable = strumentiUrbanisticiEjb.findSUByVersAndStatesTB(
-                        ricercaStrumentiUrbanisticiDTO, getUser().getIdOrganizzazioneFoglia());
-                getForm().getStrumentiUrbanisticiList().setHideDeleteButton(false);
-                getForm().getStrumentiUrbanisticiList().setHideUpdateButton(false);
-                getForm().getStrumentiUrbanisticiList().setHideInsertButton(false);
-                getForm().getStrumentiUrbanisticiButtonList().setEditMode();
-            }
+        // POPOLA LA LISTA STRUMENTI URBANISTICI
+        BaseTableInterface<?> strumUrbTable;
 
-            getForm().getStrumentiUrbanisticiList().setTable(strumUrbTable);
-            getForm().getStrumentiUrbanisticiList().getTable().first();
-            getForm().getStrumentiUrbanisticiList().setStatus(BaseElements.Status.view);
+        if (isUtenteUfficioUrbanistico()) {
+            strumUrbTable = strumentiUrbanisticiEjb
+                    .findSUStatesTBUfficioUrbanistica(ricercaStrumentiUrbanisticiDTO);
+            getForm().getStrumentiUrbanisticiList().setHideDeleteButton(true);
+            getForm().getStrumentiUrbanisticiList().setHideUpdateButton(true);
+            getForm().getStrumentiUrbanisticiList().setHideInsertButton(true);
+            getForm().getStrumentiUrbanisticiButtonList().setViewMode();
+        } else {
+            strumUrbTable = strumentiUrbanisticiEjb.findSUByVersAndStatesTB(
+                    ricercaStrumentiUrbanisticiDTO, getUser().getIdOrganizzazioneFoglia());
+            getForm().getStrumentiUrbanisticiList().setHideDeleteButton(false);
+            getForm().getStrumentiUrbanisticiList().setHideUpdateButton(false);
+            getForm().getStrumentiUrbanisticiList().setHideInsertButton(false);
+            getForm().getStrumentiUrbanisticiButtonList().setEditMode();
         }
+
+        getForm().getStrumentiUrbanisticiList().setTable(strumUrbTable);
+        getForm().getStrumentiUrbanisticiList().getTable().first();
+        getForm().getStrumentiUrbanisticiList().setStatus(BaseElements.Status.view);
     }
 
     /*

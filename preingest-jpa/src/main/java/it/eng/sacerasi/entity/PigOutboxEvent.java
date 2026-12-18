@@ -17,6 +17,18 @@ import javax.persistence.*;
 import java.time.LocalDateTime;
 import java.util.UUID;
 
+/**
+ * Outbox table (Outbox Pattern) delle code di versamento (coda1/coda2/coda3) e della coda di
+ * verifica hash.
+ * <p>
+ * Le righe vengono inserite dai producer nella stessa transazione JTA della logica di business e
+ * pubblicate su Kafka dal JDBC Source Connector (mode {@code timestamp+incrementing} su
+ * {@code CREATED_AT} / {@code ID_INCREMENT}). Il topic di destinazione è derivato da
+ * {@code AGGREGATETYPE}, la chiave del messaggio da {@code AGGREGATEID}.
+ * <p>
+ * {@code ID_INCREMENT} e {@code CREATED_AT} sono valorizzati dal DB (default di colonna);
+ * {@code CREATED_AT} e {@code PROCESSED_AT} sono in UTC.
+ */
 @Entity
 @Table(name = "PIG_OUTBOX_EVENT")
 public class PigOutboxEvent {

@@ -1,14 +1,10 @@
-## 10.3.0 (01-12-2026)
+## 10.4.0 (18-12-2026)
 
-### Bugfix: 7
-- [#41408](https://parermine.regione.emilia-romagna.it/issues/41408) Correzione segnalazione degli errori nel versamento oggetto su Object Storage con upload a blocchi
-- [#41391](https://parermine.regione.emilia-romagna.it/issues/41391) Errore su sisma e su se la coda del server di trasformazione è piena
-- [#41373](https://parermine.regione.emilia-romagna.it/issues/41373) Correzione gestione riversamento a Sacer dei fascicoli a seguito di annullamento e nuovo versamento dell’oggetto DA TRASFORMARE
-- [#41372](https://parermine.regione.emilia-romagna.it/issues/41372) Errore in annullamento con nomi pacchetto particolari (clone per adeguamento bean Spring Kafka)
-- [#41141](https://parermine.regione.emilia-romagna.it/issues/41141) Monitoraggio TRASFORMAZIONI di ping vuoto
-- [#27278](https://parermine.regione.emilia-romagna.it/issues/27278) Messaggio di errore diverso in situazioni analoghe
-- [#27134](https://parermine.regione.emilia-romagna.it/issues/27134) Correzione all'ordinamento della colonna durata nella pagina "lista schedulazioni job" 
+### Bugfix: 3
+- [#41458](https://parermine.regione.emilia-romagna.it/issues/41458) Mantenere i filtri di ricerca uscendo dal Dettaglio progetto SISMA/SU
+- [#41457](https://parermine.regione.emilia-romagna.it/issues/41457) Modificare ricerca per Data creazione inizio/fine SISMA/SU
+- [#41355](https://parermine.regione.emilia-romagna.it/issues/41355) Correzione errore ordinamento liste Strumenti Urbanistici e Sisma
 
 ### Novità: 2
-- [#41265](https://parermine.regione.emilia-romagna.it/issues/41265) Patch di sicurezza (aggiornamenti Settembre 2026)
-- [#41075](https://parermine.regione.emilia-romagna.it/issues/41075) Sonde Zabbix per monitoraggio Transactional Outbox
+- [#41473](https://parermine.regione.emilia-romagna.it/issues/41473) Integrazione gestione delle entità non più presenti nei Consumer Kafka
+- [#41472](https://parermine.regione.emilia-romagna.it/issues/41472) Adeguamento della politica di reset degli offset dei consumer Kafka
